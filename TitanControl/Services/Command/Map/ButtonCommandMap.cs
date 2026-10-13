@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TitanControl.Logging;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Session;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.Views.Controls.Toolbar.Button;
@@ -21,7 +22,7 @@ namespace TitanControl.Services.Command.Map
         private ISessionService _service;
         private Titan? _session => _service.CurrentSession?.Api;
 
-        private readonly Dictionary<(HandleType, HandleKeyProfile), Dictionary<CommandAction, Func<HandleReference, Task>>> _commandMap = new();
+        private readonly Dictionary<(HandleType, HandleKeyProfile), Dictionary<CommandEvent, Func<HandleReference, Task>>> _commandMap = new();
 
         public ButtonCommandMap(ISessionService service)
         {
@@ -37,24 +38,24 @@ namespace TitanControl.Services.Command.Map
         {
             _commandMap.Add((HandleType.None, HandleKeyProfile.None), new()
             {
-                [CommandAction.ButtonDown] = async (handleReference) => Log.Debug("Button down"),
-                [CommandAction.ButtonUp] = async (handleReference) => Log.Debug("Button up"),
+                [CommandEvent.ButtonDown] = async (handleReference) => Log.Debug("Button down"),
+                [CommandEvent.ButtonUp] = async (handleReference) => Log.Debug("Button up"),
             });
 
             _commandMap.Add((HandleType.Cue, HandleKeyProfile.Flash), new()
             {
-                [CommandAction.ButtonDown] = async (handleReference) => _session?.Playbacks.FlashDown(handleReference),
-                [CommandAction.ButtonUp] = async (handleReference) => _session?.Playbacks.FlashUp(handleReference),
+                [CommandEvent.ButtonDown] = async (handleReference) => _session?.Playbacks.FlashDown(handleReference),
+                [CommandEvent.ButtonUp] = async (handleReference) => _session?.Playbacks.FlashUp(handleReference),
             });
 
             _commandMap.Add((HandleType.Cue, HandleKeyProfile.TimedFlash), new()
             {
-                [CommandAction.ButtonDown] = async (handleReference) => _session?.Playbacks.TimedFlashDown(handleReference),
-                [CommandAction.ButtonUp] = async (handleReference) => _session?.Playbacks.TimedFlashUp(handleReference),
+                [CommandEvent.ButtonDown] = async (handleReference) => _session?.Playbacks.TimedFlashDown(handleReference),
+                [CommandEvent.ButtonUp] = async (handleReference) => _session?.Playbacks.TimedFlashUp(handleReference),
             });
         }
 
-        public Task ExecuteAsync(HandleKeyProfile profile, ApiHandle? handle, CommandAction action)
+        public Task ExecuteAsync(HandleKeyProfile profile, ApiHandle? handle, ICommandAction action)
         {
             if (_session is null)
                 return Task.CompletedTask;
@@ -66,7 +67,14 @@ namespace TitanControl.Services.Command.Map
                 return Task.CompletedTask;
             }
 
-            return command[action](HandleReference.FromTitanId(handle?.TitanId ?? -1));
+            if (!command.TryGetValue(action.Event, out Func<HandleReference, Task>? value))
+            {
+                Log.Warning($"No event specifed in the command for the {profile} profile and {handle?.Type ?? HandleType.None} handle.", "ButtonCommandMap");
+
+                return Task.CompletedTask;
+            }
+
+            return value(HandleReference.FromTitanId(handle?.TitanId ?? -1));
         }
     }
 }

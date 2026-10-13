@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using CommunityToolkit.Mvvm.Input;
 using Humanizer.Localisation;
 using System.Threading.Tasks;
+using TitanControl.Logging;
 using Tmds.DBus.Protocol;
 
 namespace TitanControl.Views;
@@ -24,32 +25,17 @@ public partial class TextDialogWindow : ModalDialogWindow
         set => SetValue(ValueProperty, value);
     }
 
-    [RelayCommand]
-    public void TextAccept()
-    {
-        Close(Value);
-    }
-
-    [RelayCommand]
-    public void TextDecline()
-    {
-        Close(null);
-    }
-
-    public async Task<string?> ShowDialog(string title, string message)
-    {
-        return await ShowDialog(title, message, "Accept", "Decline");
-    }
-
-    public async Task<string?> ShowDialog(string title, string message, string acceptText, string? declineText)
+    public async Task<string?> ShowText(string title, string message)
     {
         IsModal = true;
         Text = message;
         Title = "TitanControl - " + title;
         Heading = title;
-        AcceptText = acceptText;
-        DeclineText = declineText;
 
-        return await ShowDialog<string?>(ParentWindow);
+        var result = await ShowDialog<bool>(ParentWindow);
+
+        Log.Debug($"{result}");
+
+        return result ? Value : null;
     }
 }

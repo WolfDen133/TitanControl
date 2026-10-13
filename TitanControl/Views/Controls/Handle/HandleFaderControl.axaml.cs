@@ -31,14 +31,17 @@ namespace TitanControl.Views.Controls.Handle
         public static readonly StyledProperty<bool> ButtonEnabledProperty =
             AvaloniaProperty.Register<HandleFaderControl, bool>(nameof(ButtonEnabled), false);
 
-        public static readonly StyledProperty<ICommand?> PressCommandProperty =
+        public static readonly StyledProperty<ICommand?> ButtonPressCommandProperty =
             AvaloniaProperty.Register<HandleButtonControl, ICommand?>(
-                nameof(PressCommand));
+                nameof(ButtonPressCommand));
 
-        public static readonly StyledProperty<ICommand?> ReleaseCommandProperty =
+        public static readonly StyledProperty<ICommand?> ButtonReleaseCommandProperty =
             AvaloniaProperty.Register<HandleButtonControl, ICommand?>(
-                nameof(ReleaseCommand));
+                nameof(ButtonReleaseCommand));
 
+        public static readonly StyledProperty<ICommand?> FaderMovedCommandProperty =
+            AvaloniaProperty.Register<HandleFaderControl, ICommand?>(
+                nameof(FaderMovedCommand));
         private readonly Transitions _releaseTransitions =
         [
             new DoubleTransition
@@ -82,16 +85,21 @@ namespace TitanControl.Views.Controls.Handle
             Classes.CollectionChanged += (_, _) => HandleButtonEnabled();
         }
 
-        public ICommand? PressCommand
+        public ICommand? ButtonPressCommand
         {
-            get => GetValue(PressCommandProperty);
-            set => SetValue(PressCommandProperty, value);
+            get => GetValue(ButtonPressCommandProperty);
+            set => SetValue(ButtonPressCommandProperty, value);
         }
 
-        public ICommand? ReleaseCommand
+        public ICommand? ButtonReleaseCommand
         {
-            get => GetValue(ReleaseCommandProperty);
-            set => SetValue(ReleaseCommandProperty, value);
+            get => GetValue(ButtonReleaseCommandProperty);
+            set => SetValue(ButtonReleaseCommandProperty, value);
+        }
+        public ICommand? FaderMovedCommand
+        {
+            get => GetValue(FaderMovedCommandProperty);
+            set => SetValue(FaderMovedCommandProperty, value);
         }
 
         public double Value
@@ -184,7 +192,7 @@ namespace TitanControl.Views.Controls.Handle
                 _pressedOverlay.Opacity = 0;
             }
 
-            ReleaseCommand?.Execute(null);
+            ButtonReleaseCommand?.Execute(null);
 
             e.Pointer.Capture(null);
 
@@ -207,7 +215,7 @@ namespace TitanControl.Views.Controls.Handle
 
             PseudoClasses.Set(":pressed", true);
 
-            PressCommand?.Execute(null);
+            ButtonPressCommand?.Execute(null);
 
             e.Handled = true;
         }
@@ -220,8 +228,6 @@ namespace TitanControl.Views.Controls.Handle
 
             if (!IsInteractable)
                 return;
-
-            Log.Debug("Fader clicked");
 
             e.Pointer.Capture(this);
 
@@ -237,8 +243,6 @@ namespace TitanControl.Views.Controls.Handle
             if (!_pointerDown)
                 return;
 
-            Log.Debug("Fader moved");
-
             UpdateFader(e.GetPosition(_fader));
 
             e.Handled = true;
@@ -253,8 +257,6 @@ namespace TitanControl.Views.Controls.Handle
 
             _pointerDown = false;
             _last = 0;
-
-            Log.Debug("Fader released");
 
             e.Pointer.Capture(null);
             e.Handled = true;
@@ -277,9 +279,10 @@ namespace TitanControl.Views.Controls.Handle
                 _ => 0
             };
 
-            Log.Debug($"Fader value {Value}");
-
+            
             UpdateVisual();
+
+            FaderMovedCommand?.Execute(null);
         }
 
         private double CalculateAbsouluteValue(Point cursor)

@@ -2,7 +2,7 @@
 using System.Drawing;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
-using TitanControl.Services.Command;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 using TitanControl.WebAPI.Data;
@@ -20,7 +20,7 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         ICommandMap? CommandMap { get; set; }
         HandleInformation? HandleInformation { get; set; }
 
-        Task ExecuteAsync(CommandAction action);
+        Task ExecuteAsync(ICommandAction action);
     }
 
     public interface IHandleControl<TModel> : IHandleControl

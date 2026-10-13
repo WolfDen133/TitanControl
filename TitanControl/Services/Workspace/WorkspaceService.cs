@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Configuration.UserSecrets;
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Threading.Tasks;
 using TitanControl.Disk.Resporitory.Workspace;
 using TitanControl.Events.Workspace;

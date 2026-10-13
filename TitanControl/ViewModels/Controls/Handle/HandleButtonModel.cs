@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
@@ -26,13 +27,19 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         [RelayCommand]
         public async Task Press()
         {
-            await CommandMap!.ExecuteAsync(KeyProfile, HandleInformation, Services.Command.CommandAction.ButtonDown);
+            await ExecuteAsync(new ButtonCommandAction
+            {
+                Event = CommandEvent.ButtonDown,
+            });
         }
 
         [RelayCommand]
         public async Task Release()
         {
-            await CommandMap!.ExecuteAsync(KeyProfile, HandleInformation, Services.Command.CommandAction.ButtonUp);
+            await ExecuteAsync(new ButtonCommandAction
+            {
+                Event = CommandEvent.ButtonUp,
+            });
         }
     }
 }

@@ -104,10 +104,12 @@ namespace TitanControl.Disk.Resporitory.Workspace
             // Get or create entry
             if (!_record.Workspaces.TryGetValue(workspace.Id, out WorkspaceEntryModel? entryModel))
             {
+                var newPath = path;
+
                 entryModel = new WorkspaceEntryModel
                 {
                     Name = workspace.Name,
-                    Path = path,
+                    Path = newPath,
                 };
 
                 _record.Workspaces.Add(workspace.Id, entryModel);
@@ -132,10 +134,21 @@ namespace TitanControl.Disk.Resporitory.Workspace
                 return null;
             }
 
-            string newPath = Path.Combine(PathHelper.DocumentsPath, workspace.Name + ".tcw");
+            string basePath = Path.Combine(PathHelper.DocumentsPath, workspace.Name);
+            string newPath = basePath + ".tcw";
+            string newName = workspace.Name + ".tcw";
+
+            int duplicates = 1;
+
+            while (File.Exists(newPath))
+            {
+                newPath = $"{basePath}({duplicates}).tcw";
+                newName = $"{workspace.Name}({duplicates}).tcw";
+                duplicates++;
+            }
 
             // Rename
-            await _fileHandler.RenameFileAsync(entryModel.Path, workspace.Name);
+            await _fileHandler.RenameFileAsync(entryModel.Path, newName);
 
             // Update
             _record.Workspaces[workspace.Id].Name = workspace.Name;

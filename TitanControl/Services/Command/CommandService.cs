@@ -25,6 +25,7 @@ namespace TitanControl.Services.Command
         public async Task InitializeAsync()
         {
             RegisterMap(ControlId.Button, new ButtonCommandMap(_service));
+            RegisterMap(ControlId.Fader, new FaderCommandMap(_service));
         }
 
         public void Dispose()

@@ -37,33 +37,31 @@ namespace TitanControl.Services.Dialog
         public async Task ShowMessageAsync(
             string title,
             string message,
-            string acceptText = "Accept")
+            string acceptText = "Okay")
         {
-            var dialog = new ModalDialogWindow() { ParentWindow = _parent };
+            var dialog = new ModalDialogWindow()
+            {
+                ParentWindow = _parent,
+                AcceptText = acceptText
+            };
 
-            await dialog.ShowMessage(
-                title,
-                message,
-                acceptText);
+            await dialog.ShowMessage(title, message);
         }
 
-        public async Task ShowMessageAsync(
-            string title,
-            string message)
+        public async Task<string?> ShowTextAsync(
+            string title, 
+            string message, 
+            string acceptText = "Accept", 
+            string declineText = "decline")
         {
-            var dialog = new ModalDialogWindow() { ParentWindow = _parent };
+            var dialog = new TextDialogWindow
+            {
+                ParentWindow = _parent,
+                AcceptText = acceptText,
+                DeclineText = declineText
+            };
 
-            await dialog.ShowMessage(
-                title,
-                message,
-                "Accept");
-        }
-
-        public async Task<string?> ShowTextAsync(string title, string message)
-        {
-            var dialog = new TextDialogWindow() { ParentWindow = _parent };
-
-            return await dialog.ShowDialog(title, message);
+            return await dialog.ShowText(title, message);
         }
 
         public async Task<string?> ShowSaveFileAsync(string title, string suggested)

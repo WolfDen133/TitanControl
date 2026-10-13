@@ -1,17 +1,61 @@
-﻿using TitanControl.Models.Control.Handle;
+﻿using CommunityToolkit.Mvvm.Input;
+using System.Threading.Tasks;
+using TitanControl.Logging;
+using TitanControl.Models.Control.Handle;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
 namespace TitanControl.ViewModels.Workspace.Controls.Handle
 {
-    public class HandleFaderModel : HandleControlModel<FaderHandleModel>
+    public partial class HandleFaderModel : HandleControlModel<FaderHandleModel>
     {
+        private double _value = 0.0d;
+
+        public double Value
+        {
+            get => _value;
+            set
+            {
+                _value = value;
+                OnPropertyChanged(nameof(Value));
+            }
+        }
+
         public HandleFaderModel(FaderHandleModel model) : base(model)
         { }
 
         public override IHandleControl Copy()
         {
             return new HandleFaderModel(Model);
+        }
+
+        [RelayCommand]
+        public async Task Move()
+        {
+            await ExecuteAsync(new FaderCommandAction
+            {
+                Event = CommandEvent.FaderMove,
+                Data = Value
+            });
+        }
+
+        [RelayCommand]
+        public async Task ButtonPress()
+        {
+            await ExecuteAsync(new FaderCommandAction
+            {
+                Event = CommandEvent.ButtonDown
+            });
+        }
+
+        [RelayCommand]
+        public async Task ButtonRelease()
+        {
+            await ExecuteAsync(new FaderCommandAction
+            {
+                Event = CommandEvent.ButtonUp
+            });
         }
     }
 }

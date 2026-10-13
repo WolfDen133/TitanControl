@@ -81,24 +81,24 @@ public partial class ModalDialogWindow : Window
             Close();
     }
 
-    public async Task ShowMessage(string title, string message)
-    {
-        await ShowMessage(title, message, "Accept");
-    }
 
-    public async Task ShowMessage(string title, string message, string acceptText)
+    public async Task ShowMessage(string title, string message)
     {
         IsModal = false;
         Text = message;
         Title = "TitanControl - " + title;
         Heading = title;
-        AcceptText = acceptText;
         DeclineText = null;
 
         await ShowDialog(ParentWindow);
     }
 
-    public async Task<TResult?> ShowDialog<TResult>(string title, string message, string acceptText, string? declineText, bool isModal)
+    public async Task<TResult?> ShowDialog<TResult>(
+        string title, 
+        string message, 
+        string acceptText = "Accept", 
+        string declineText = "decline", 
+        bool isModal = true)
     {
         IsModal = isModal;
         Text = message;

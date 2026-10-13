@@ -51,24 +51,19 @@ namespace TitanControl.WebAPI
         /// Fires the specified playback at full.
         /// </summary>
         /// <param name="userNumber">The user number of the playback to fire.</param>
-        public void Fire(HandleReference handle)
-        {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Playbacks/FirePlaybackAtLevel?{handle.ToQueryArgument("handle")}&level=1&alwaysRefire=false");
-            }, priority: TaskPriority.High);
-        }
-
-        /// <summary>
-        /// Fires the specified playback at the specified level..
-        /// </summary>
-        /// <param name="userNumber">The user number of the playback to fire.</param>
-        /// <param name="level">The level to fire the playback at where 1 is full and 0 is off.</param>
-        public void Level(HandleReference handle, float level)
+        public void Fire(HandleReference handle, double? level = 1d)
         {
             _queue.Enqueue(async token =>
             {
                 return await http.GetAsync($"titan/script/2/Playbacks/FirePlaybackAtLevel?{handle.ToQueryArgument("handle")}&level={level}&alwaysRefire=false");
+            }, priority: TaskPriority.High);
+        }
+
+        public void Play(HandleReference handle, double level)
+        {
+            _queue.Enqueue(async token =>
+            {
+                return await http.GetAsync($"/titan/script/2/Playbacks/PlayPlayback?{handle.ToQueryArgument("handle")}&level_level={level}&accuracy=0.01");
             }, priority: TaskPriority.High);
         }
 

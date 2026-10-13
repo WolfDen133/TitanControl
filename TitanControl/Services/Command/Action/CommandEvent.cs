@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace TitanControl.Services.Command
+namespace TitanControl.Services.Command.Action
 {
-    public enum CommandAction
+    public enum CommandEvent
     {
         None,
         ButtonDown,

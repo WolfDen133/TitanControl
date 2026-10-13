@@ -14,6 +14,7 @@ namespace TitanControl.Models.Control.Workspace
 {
     public class GroupControlModel : IControlModel
     {
+        [JsonIgnore]
         public ControlId ControlId => ControlId.Group;
         public Rectangle Location { get; set; }
         public List<IHandleModel> Controls { get; set; } = new List<IHandleModel>();

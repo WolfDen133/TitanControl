@@ -8,7 +8,7 @@ using TitanControl.Logging;
 using TitanControl.Models;
 using TitanControl.Models.Control;
 using TitanControl.Models.Control.Handle;
-using TitanControl.Services.Command;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 using TitanControl.Views.Controls.Toolbar.Button;
@@ -123,7 +123,7 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public ISaveModel ToModel() => Model;
 
-        public abstract Task ExecuteAsync(CommandAction action);
+        public abstract Task ExecuteAsync(ICommandAction action);
 
         public abstract IWorkspaceControl Copy();
 
@@ -162,10 +162,9 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         TModel IHandleControl<TModel>.Model => Model;
 
-        public override async Task ExecuteAsync(CommandAction action)
+        public override async Task ExecuteAsync(ICommandAction action)
         {
-            if (HandleInformation is null || 
-                CommandMap is null)
+            if (CommandMap is null)
                 return;
 
             await CommandMap.ExecuteAsync(

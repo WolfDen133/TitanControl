@@ -14,27 +14,51 @@
         CanMinimize="False"
         CanMaximize="false"
         Topmost="True"
-        Background="{DynamicResource BackgroundLBrush}"
+        Background="{DynamicResource BackgroundLLBrush}"
         WindowStartupLocation="CenterOwner">
-        <Border Padding="15 10 15 5">
-            <Grid RowDefinitions="Auto, *, Auto, Auto" RowSpacing="10">
-                <TextBlock Classes="h2" Text="{Binding Heading}"/>
-                <Border Grid.Row="1" Background="{DynamicResource BackgroundBrush}" Padding="10">
-                    <TextBlock Classes="value" Text="{Binding Text}" TextWrapping="Wrap"/>
-                </Border>
-                <ContentControl Grid.Row="2" IsVisible="{Binding Content, Converter={StaticResource ObjectIsNullConverter}}" Content="{Binding Content}" IsEnabled="True"/>
-                <Grid ColumnDefinitions="*, *" Grid.Row="2" ColumnSpacing="10">
-                    <control:IconButton x:Name="Yes" Text="Accept" Command="{Binding AcceptCommand}" BorderBrush="{DynamicResource SuccessBrush}">
+    <Grid RowDefinitions="Auto, *, Auto" RowSpacing="10">
+        <Border 
+            BorderBrush="{DynamicResource BorderSubtleBrush}" 
+            BorderThickness="1 0 1 1" 
+            Margin="-2 0" 
+            CornerRadius="0 0 5 5" Padding="10 8"
+            Background="{DynamicResource BackgroundBrush}">
+            <TextBlock Classes="h2" Text="{Binding Heading}"/>
+        </Border>
+        <Border Grid.Row="1" Padding="13 0">
+            <TextBlock Classes="value" Text="{Binding Text}" TextWrapping="Wrap"/>
+        </Border>
+        <Border 
+            Grid.Row="2"
+            Padding="10 10"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            Background="{DynamicResource BackgroundLBrush}"
+            BorderThickness="1 1 1 0"
+            CornerRadius="5 5 0 0"
+            Margin="-2 0">
+            <Panel>
+                <Grid 
+                    IsVisible="{Binding IsModal}"
+                    ColumnDefinitions="*, *" 
+                    ColumnSpacing="10">
+                    <control:IconButton x:Name="Yes" Text="{Binding AcceptText}" Command="{Binding AcceptCommand}" BorderBrush="{DynamicResource SuccessBrush}">
                         <control:IconButton.Icon>
                             <Svg SvgSource="{StaticResource TickSource}" CurrentColor="{DynamicResource SuccessColorL}"/>
                         </control:IconButton.Icon>
                     </control:IconButton>
-                    <control:IconButton x:Name="No" Text="Decline" Grid.Column="1" BorderBrush="{DynamicResource DangerBrush}" Command="{Binding DeclineCommand}" IsEnabled="True">
+                    <control:IconButton x:Name="No" Text="{Binding DeclineText}" Grid.Column="1" BorderBrush="{DynamicResource DangerBrush}" Command="{Binding DeclineCommand}" IsEnabled="True">
                         <control:IconButton.Icon>
                             <Svg SvgSource="{StaticResource CrossSource}" CurrentColor="{DynamicResource DangerColorL}"/>
                         </control:IconButton.Icon>
                     </control:IconButton>
                 </Grid>
-            </Grid>
+                 
+                <control:IconButton 
+                    IsVisible="{Binding !IsModal}"
+                    HorizontalAlignment="Right"
+                    Text="{Binding AcceptText}" Command="{Binding AcceptCommand}" BorderBrush="{DynamicResource SuccessBrush}">
+                </control:IconButton>
+            </Panel>
         </Border>
+    </Grid>
 </Window>

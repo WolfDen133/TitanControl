@@ -9,10 +9,16 @@ namespace TitanControl.Services.Dialog
             string message, 
             string acceptText, 
             string declineText);
-        Task<string?> ShowTextAsync(string title, string message);
+        Task<string?> ShowTextAsync(
+            string title, 
+            string message,
+            string acceptText,
+            string declineText);
 
-        Task ShowMessageAsync(string title, string message, string acceptText);
-        Task ShowMessageAsync(string title, string message);
+        Task ShowMessageAsync(
+            string title, 
+            string message, 
+            string acceptText);
 
         Task<string?> ShowSaveFileAsync(string title, string sugguested);
         Task<string?> ShowOpenFileAsync(string title);

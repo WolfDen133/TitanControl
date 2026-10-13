@@ -24,7 +24,7 @@ namespace TitanControl.Models.Control.Handle
         public HandleType HandleType { get; set; } = HandleType.None;
 
         [JsonPropertyName("keyProfile")]
-        public HandleKeyProfile KeyProfile { get; set; } = HandleKeyProfile.Flash;
+        public HandleKeyProfile KeyProfile { get; set; } = HandleKeyProfile.None;
 
         public abstract ISaveable ToInstance();
 

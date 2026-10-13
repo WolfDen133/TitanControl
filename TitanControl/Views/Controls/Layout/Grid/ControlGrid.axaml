@@ -20,6 +20,8 @@
                 Halo="{Binding Halo}"
                 IsMoving="{Binding IsMoving}"
                 UserNumber="{Binding UserNumber}"
+                Value="{Binding Value, Mode=TwoWay}"
+                FaderMovedCommand="{Binding MoveCommand}"
                 />
         </DataTemplate>
         <DataTemplate DataType="handle:HandleButtonModel">

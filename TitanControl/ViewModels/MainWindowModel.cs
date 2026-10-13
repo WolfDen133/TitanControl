@@ -3,8 +3,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using TitanControl.Events;
 using TitanControl.Events.Workspace;
 using TitanControl.Helper;
@@ -87,7 +89,6 @@ namespace TitanControl.ViewModel
             await RegisterPageModels();
 
             WorkspaceModel.RequestPage += OnRequestPage;
-            
         }
 
         private async void OnRequestPage(object? sender, PageRequestedEventArgs e)
@@ -179,112 +180,131 @@ namespace TitanControl.ViewModel
 
         private async Task ExecuteSystemAction(ButtonId id)
         {
-            string? result;
-            string? name;
-            string? path;
-
             switch (id)
             {
                 case ButtonId.Save:
-                    result = await _workspaceService.SaveAsync();
-
-                    await App.DialogService.ShowMessageAsync("Workspace Saved",
-                        $"The workspace '{_workspaceService.CurrentWorkspace.Name}' has been saved to:\n{_workspaceService.CurrentWorkspace.Name}");
-
+                    await Save();
                     break;
                 case ButtonId.SaveAs:
-                    path = await App.DialogService.ShowSaveFileAsync(
-                        $"Save {_workspaceService.CurrentWorkspace.Name} to disk", 
-                        _workspaceService.CurrentWorkspace.Name + ".tcw");
-
-                    if (path is null)
-                        return;
-
-                    // Needed to stop workspace overwriting and false loading
-                    _workspaceService.CurrentWorkspace.ReasignId();
-
-                    result = await _workspaceService.SaveAsync(_workspaceService.CurrentWorkspace, path);
-
-                    if (result == null)
-                    {
-                        Log.Error($"The file for {_workspaceService.CurrentWorkspace.Name} was not able to be saved.", LoggingCategory);
-                        return;
-                    }
-
-                    await App.DialogService.ShowMessageAsync("Workspace Saved",
-                        $"The current workspace '{_workspaceService.CurrentWorkspace.Name}' has been saved to:\n{result}");
-
+                    await SaveAs();
                         break;
                 case ButtonId.Rename:
-                    var old = _workspaceService.CurrentWorkspace.Name;
-                    name = await App.DialogService.ShowTextAsync("Rename Workspace", $"Enter a new name for the workspace: {old}.");
-
-                    if (name == null) return;
-
-                    _workspaceService.CurrentWorkspace.Name = name;
-
-                    result = await _workspaceService.RenameAsync(_workspaceService.CurrentWorkspace);
-
-                    if (result == null)
-                    {
-                        Log.Warning($"No file found for {old} therefore created a new save.", LoggingCategory);
-
-                        await App.DialogService.ShowMessageAsync("Workspace Saved",
-                            $"The current workspace '{_workspaceService.CurrentWorkspace.Name}' has been saved to:\n{result}");
-
-                        return;
-                    }
-
-                    await App.DialogService.ShowMessageAsync("Workspace Saved",
-                        $"The current workspace has been renamed from '{old}' to '{name}' and saved to:{result}");
-
+                    await Rename();
                     break;
                 case ButtonId.New:
-                    name = await App.DialogService.ShowTextAsync("Rename Workspace", "Enter a name for the new workspace you wish to create.");
-
-                    if (name == null) return;
-
-                    await _workspaceService.Create(name);
-
-                    WorkspaceModel.ClearControls();
-                    WorkspaceModel.LoadControls();
-
-                    await _sessionService.Select(Guid.Empty);
-
+                    await New();
                     break;
                 case ButtonId.Load:
-                    path = await App.DialogService.ShowOpenFileAsync(
-                       $"Open a TitanControl workspace");
-
-                    if (path is null)
-                        return;
-
-                    RequestSplash?.Invoke(this, true);
-
-                    // Cheeky but is better for user experience
-                    await Task.Delay(400);
-
-                    try
-                    {
-                        await _workspaceService.LoadAsync(path);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "The selected workspace could not be loaded.", LoggingCategory);
-                        await App.DialogService.ShowMessageAsync("Workspace error", $"The selected workspace could not be loaded\n{ex.Message}");
-                        return;
-                    }
-
-                    await _sessionService.Select(Guid.Empty);
-
-                    WorkspaceModel.ClearControls();
-                    WorkspaceModel.LoadControls();
-
-                    await TryEnableSession();
-
-                    RequestSplash?.Invoke(this, false);
+                    await Load();
                     break;
             }
+        }
+
+        private async Task Save()
+        {
+            var result = await _workspaceService.SaveAsync();
+
+            await App.DialogService.ShowMessageAsync("Workspace Saved",
+                $"The workspace '{_workspaceService.CurrentWorkspace.Name}' has been saved to:\n{result}");
+        }
+
+        private async Task SaveAs()
+        {
+            var path = await App.DialogService.ShowSaveFileAsync(
+                        $"Save {_workspaceService.CurrentWorkspace.Name} to disk",
+                        _workspaceService.CurrentWorkspace.Name + ".tcw");
+
+            if (path is null)
+                return;
+
+            // Needed to stop workspace overwriting and false loading
+            _workspaceService.CurrentWorkspace.ReasignId();
+
+            var result = await _workspaceService.SaveAsync(_workspaceService.CurrentWorkspace, path);
+
+            if (result == null)
+            {
+                Log.Error($"The file for {_workspaceService.CurrentWorkspace.Name} was not able to be saved.", LoggingCategory);
+                return;
+            }
+
+            await App.DialogService.ShowMessageAsync("Workspace Saved",
+                $"The current workspace '{_workspaceService.CurrentWorkspace.Name}' has been saved to:\n{result}");
+
+        }
+
+        private async Task Rename()
+        {
+            var old = _workspaceService.CurrentWorkspace.Name;
+            var name = await App.DialogService.ShowTextAsync("Rename Workspace", $"Enter a new name for the workspace: {old}.");
+
+            if (name == null) return;
+
+            if (name == old)
+            {
+                await Rename();
+                return;
+            }
+
+            _workspaceService.CurrentWorkspace.Name = name;
+
+            string? result = await _workspaceService.RenameAsync(_workspaceService.CurrentWorkspace);
+
+            if (result == null)
+            {
+                Log.Warning($"No file found for {old} therefore created a new save.", LoggingCategory);
+            }
+
+            await App.DialogService.ShowMessageAsync("Workspace Saved",
+                $"The current workspace has been renamed from '{old}' to '{name}' and saved to:{result}");
+        }
+
+        private async Task New()
+        {
+            var name = await App.DialogService.ShowTextAsync("New Workspace", "Enter a name for the new workspace you wish to create.");
+
+            if (name == null) return;
+
+            await _workspaceService.Create(name);
+
+            WorkspaceModel.ClearControls();
+            WorkspaceModel.LoadControls();
+
+            await _sessionService.Select(Guid.Empty);
+        }
+
+        private async Task Load()
+        {
+            var path = await App.DialogService.ShowOpenFileAsync(
+                      $"Open a TitanControl workspace");
+
+            if (path is null)
+                return;
+
+            RequestSplash?.Invoke(this, true);
+
+            // Cheeky but is better for user experience
+            await Task.Delay(400);
+
+            try
+            {
+                await _workspaceService.LoadAsync(path);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "The selected workspace could not be loaded.", LoggingCategory);
+                await App.DialogService.ShowMessageAsync("Workspace error", $"The selected workspace could not be loaded\n{ex.Message}");
+                return;
+            }
+
+            await _sessionService.Select(Guid.Empty);
+
+            WorkspaceModel.ClearControls();
+            WorkspaceModel.LoadControls();
+
+            await TryEnableSession();
+
+            RequestSplash?.Invoke(this, false);
         }
 
         private async Task NavigateTo(PageId id)
