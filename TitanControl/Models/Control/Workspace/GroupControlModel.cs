@@ -18,6 +18,7 @@ namespace TitanControl.Models.Control.Workspace
         public ControlId ControlId => ControlId.Group;
         public Rectangle Location { get; set; }
         public List<IHandleModel> Controls { get; set; } = new List<IHandleModel>();
+        public Guid Id { get; init; } = Guid.NewGuid();
 
         public IWorkspaceControl ToInstance()
         {

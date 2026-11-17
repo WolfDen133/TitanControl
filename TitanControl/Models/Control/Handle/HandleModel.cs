@@ -1,7 +1,10 @@
 ﻿using Avalonia;
+using System;
 using System.Drawing;
 using System.Text.Json.Serialization;
 using TitanControl.Disk.Converter;
+using TitanControl.Models.Control.Handle.Data;
+using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.Services.Session;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data;
@@ -13,18 +16,18 @@ namespace TitanControl.Models.Control.Handle
         [JsonIgnore]
         public virtual ControlId ControlId { get; init; } = ControlId.None;
 
+        [JsonPropertyName("id")]
+        public Guid Id { get; init; } = Guid.NewGuid();
+
         [JsonPropertyName("location")]
         [JsonConverter(typeof(RectangleArrayJsonConverter))]
         public Rectangle Location { get; set; }
 
-        [JsonPropertyName("titanId")]
-        public int TitanId { get; set; } = -1;
+        [JsonPropertyName("handle")]
+        public HandleAssignment? Handle { get; set; }
 
-        [JsonPropertyName("handleType")]
-        public HandleType HandleType { get; set; } = HandleType.None;
-
-        [JsonPropertyName("keyProfile")]
-        public HandleKeyProfile KeyProfile { get; set; } = HandleKeyProfile.None;
+        [JsonPropertyName("properties")]
+        public abstract IHandleProperties Properties { get; }
 
         public abstract ISaveable ToInstance();
 

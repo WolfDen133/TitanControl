@@ -7,6 +7,7 @@ namespace TitanControl.ViewModels.Page
     public interface IPageModel : IViewModel
     {
         PageId Id { get; }
+        PageState State { get; }
 
         event PageRequestHandler? RequestOpen;
         event PageRequestHandler? RequestClose;
@@ -14,6 +15,7 @@ namespace TitanControl.ViewModels.Page
         Task OnOpenAsync();
 
         Task OnCloseAsync();
+
     }
 
     public delegate Task PageRequestHandler(IPageModel page);

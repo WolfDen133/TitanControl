@@ -1,18 +1,22 @@
 ﻿using Avalonia.Controls.Converters;
 using CommunityToolkit.Mvvm.Input;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle;
+using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
 namespace TitanControl.ViewModels.Workspace.Controls.Handle
 {
-    public partial class HandleButtonModel : HandleControlModel<ButtonHandleModel>
+    public partial class HandleButtonModel : HandleControlModel<ButtonModel>
     {
-        public HandleButtonModel(ButtonHandleModel model) : base(model)
+        public new ButtonProperties Properties => Model.ButtonProperties;
+
+        public HandleButtonModel(ButtonModel model) : base(model)
         { }
 
         public override IHandleControl Copy()

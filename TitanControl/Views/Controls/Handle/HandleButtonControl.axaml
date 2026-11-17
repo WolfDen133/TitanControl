@@ -26,7 +26,7 @@
         <Setter Property="VerticalAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Panel>
+                <Panel Background="Transparent">
                     <Border
                         x:Name="ControlBorder"
                         Background="{TemplateBinding Background}"
@@ -85,7 +85,6 @@
                                 Stretch="Uniform"/>
 
                             <TextBlock
-                                IsVisible="{TemplateBinding HasImage, Converter={x:Static BoolConverters.Not}}"
                                 Text="{TemplateBinding Legend}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"

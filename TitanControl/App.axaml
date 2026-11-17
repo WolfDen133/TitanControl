@@ -25,5 +25,6 @@
         <StyleInclude Source="avares://TitanControl/Styles/Common.axaml"/>
         <StyleInclude Source="avares://TitanControl/Styles/Navigation.axaml"/>
         <StyleInclude Source="avares://TitanControl/Styles/Controls.axaml"/>
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
     </Application.Styles>
 </Application>

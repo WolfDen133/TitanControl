@@ -48,8 +48,8 @@ namespace TitanControl.Disk.Resporitory.Workspace
                 throw ex;
             }
 
-            // Locate workspace path by id
             string path;
+            // Locate workspace path by id
             if (_record.Workspaces[id].Path != string.Empty)
                 path = _record.Workspaces[id].Path;
             else

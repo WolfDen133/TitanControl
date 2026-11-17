@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
+using TitanControl.Models.Control.Handle;
+using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
@@ -13,9 +15,15 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 {
     public interface IHandleControl : IWorkspaceControl
     {
-        IControlModel Model { get; }
+        
+        IHandleModel Model { get; }
         int? TitanId { get; }
-        HandleType HandleType { get; set; }
+        HandleType HandleType { get; }
+        string? UserNumber { get; }
+        string Legend { get; }
+        string Halo { get; }
+        string? Icon { get; }
+        HandleProperties Properties { get; }
         HandleKeyProfile KeyProfile { get; set; }
         ICommandMap? CommandMap { get; set; }
         HandleInformation? HandleInformation { get; set; }
@@ -24,7 +32,7 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
     }
 
     public interface IHandleControl<TModel> : IHandleControl
-        where TModel : IControlModel
+        where TModel : IHandleModel
     {
         new TModel Model { get; }
     }

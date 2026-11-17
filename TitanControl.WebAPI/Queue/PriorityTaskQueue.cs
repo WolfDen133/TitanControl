@@ -158,7 +158,7 @@ namespace TitanControl.WebAPI.Queue
 
         private async Task ProcessQueueAsync()
         {
-            Log.Trace(
+            Log.Debug(
                 "Priority task queue worker started.",
                 category: "TaskQueue");
 
@@ -213,7 +213,7 @@ namespace TitanControl.WebAPI.Queue
             {
                 CancelPendingItems();
 
-                Log.Information(
+                Log.Debug(
                     "Priority task queue worker stopped.",
                     category: "TaskQueue");
             }

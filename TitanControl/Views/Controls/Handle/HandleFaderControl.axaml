@@ -49,7 +49,7 @@
                                 <Grid
                                     ColumnDefinitions="Auto,*,Auto"
                                     VerticalAlignment="Top">
-                                
+                                    
                                     <Border
                                         x:Name="UserNumber"
                                         Padding="5,2"
@@ -153,6 +153,9 @@
             </Style>
             <Style Selector="^ Border#KeyProfile">
                 <Setter Property="IsVisible" Value="False"/>
+            </Style>
+            <Style Selector="^:button-pressed /template/ Border#PART_Info">
+                <Setter Property="Background" Value=""/>
             </Style>
         </Style>
         <Style Selector="^:selected">

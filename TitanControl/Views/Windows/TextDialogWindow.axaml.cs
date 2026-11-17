@@ -34,8 +34,6 @@ public partial class TextDialogWindow : ModalDialogWindow
 
         var result = await ShowDialog<bool>(ParentWindow);
 
-        Log.Debug($"{result}");
-
         return result ? Value : null;
     }
 }

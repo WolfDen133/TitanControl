@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace TitanControl.Views.Controls;
 
-public partial class TabButton : UserControl
+public partial class TabButton : UserControl, ISelectable
 {
     public static readonly StyledProperty<string?> IconProperty =
        AvaloniaProperty.Register<TabButton, string?>(nameof(Icon), null);
@@ -25,6 +25,8 @@ public partial class TabButton : UserControl
     public static readonly StyledProperty<string?> RightContentProperty =
         AvaloniaProperty.Register<TabButton, string?>(nameof(RightContent), null);
 
+    public static readonly StyledProperty<bool> IsSelectedProperty =
+        AvaloniaProperty.Register<TabButton, bool>(nameof(IsSelected), false);
 
     public string? Icon
     {
@@ -60,6 +62,12 @@ public partial class TabButton : UserControl
     {
         get => GetValue(RightContentProperty);
         set => SetValue(RightContentProperty, value);
+    }
+
+    public bool IsSelected
+    {
+        get => GetValue(IsSelectedProperty);
+        set => SetValue(IsSelectedProperty, value);
     }
 
     public TabButton()

@@ -49,6 +49,9 @@ namespace TitanControl.Views.Controls.Handle
         public static readonly StyledProperty<bool> IsInteractableProperty =
             AvaloniaProperty.Register<HandleBaseControl, bool>(nameof(IsInteractable), true);
 
+        public static readonly StyledProperty<bool?> IsEnabledOverrideProperty =
+            AvaloniaProperty.Register<HandleBaseControl, bool?>(nameof(IsEnabledOverride));
+
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
@@ -56,7 +59,7 @@ namespace TitanControl.Views.Controls.Handle
 
             if (change.Property == EditMode.IsEnabledProperty)
             {
-                IsEnabled = !EditMode.GetIsEnabled(this);
+                IsEnabled = IsEnabledOverride ?? !EditMode.GetIsEnabled(this);
                 return;
             }
 
@@ -141,6 +144,12 @@ namespace TitanControl.Views.Controls.Handle
         {
             get => GetValue(IsInteractableProperty);
             set => SetValue(IsInteractableProperty, value);
+        }
+
+        public bool? IsEnabledOverride
+        {
+            get => GetValue(IsEnabledOverrideProperty);
+            set => SetValue(IsEnabledOverrideProperty, value);
         }
 
         private async Task LoadImage()

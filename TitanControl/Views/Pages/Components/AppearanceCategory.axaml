@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:category="using:TitanControl.ViewModels.Page.Options.Category"
+             xmlns:controls="using:TitanControl.Views.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:menu="using:TitanControl.Views.Controls.Menu"
+             xmlns:objectmodel="using:System.Collections.ObjectModel"
+             mc:Ignorable="d" d:DesignWidth="800"
+             x:Class="TitanControl.Views.Pages.Components.AppearanceCategory"
+             x:DataType="category:AppearanceCategoryModel"
+             Background="Transparent">
+    <StackPanel Margin="20" Spacing="15">
+        <Grid ColumnDefinitions="Auto, 2*, Auto, 1.5*" ColumnSpacing="15" RowDefinitions="*, 1, *, 1, *" RowSpacing="12" HorizontalAlignment="Stretch">
+            <ToggleSwitch Theme="{StaticResource TitanToggleSwitchTheme}" IsChecked="{Binding ShowLegend}"/>
+            <StackPanel Grid.Column="1">
+                <TextBlock Classes="h2" Text="Show Halo" FontWeight="SemiBold"/>
+                <TextBlock FontSize="14" Foreground="{DynamicResource ForegroundDisabledBrush}" Text="Customise the halo color."/>
+            </StackPanel>
+            <menu:Selector Grid.Column="2" VerticalAlignment="Center" Values="{Binding AvailableTypes}" SelectedValue="{Binding HaloType}"/>
+            <ColorPicker HorizontalAlignment="Right" Grid.Column="3" VerticalAlignment="Center" Color="{Binding HaloColor}"/>
+
+            <Rectangle Grid.Row="1" Grid.ColumnSpan="4" Fill="{DynamicResource BorderSubtleBrush}"/>
+
+            <ToggleSwitch Grid.Row="2" Theme="{StaticResource TitanToggleSwitchTheme}" IsChecked="{Binding ShowLegend}"/>
+            <StackPanel Grid.Row="2" Grid.Column="1">
+                <TextBlock Classes="h2" Text="Legend" FontWeight="SemiBold"/>
+                <TextBlock FontSize="14" Foreground="{DynamicResource ForegroundDisabledBrush}" Text="Customise the legend text."/>
+            </StackPanel>
+            <menu:Selector Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" Values="{Binding AvailableTypes}" SelectedValue="{Binding LegendType}"/>
+            <TextBox 
+                Grid.Column="3" 
+                Grid.Row="2"
+                Text="{Binding LegendString}" 
+                PlaceholderText="{Binding Placeholder}" 
+                IsEnabled="{Binding LegendType, 
+                Converter={StaticResource EnumMatchConverter}, ConverterParameter=Custom}"
+                VerticalAlignment="Center"
+                FontSize="18"/>
+
+            <Rectangle Grid.Row="3" Grid.ColumnSpan="4" Fill="{DynamicResource BorderSubtleBrush}"/>
+
+            <ToggleSwitch Grid.Row="4" Theme="{StaticResource TitanToggleSwitchTheme}" IsChecked="{Binding ShowIcon}"/>
+            <StackPanel Grid.Row="4" Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="h2" Text="Icon" FontWeight="SemiBold"/>
+                <TextBlock FontSize="14" Foreground="{DynamicResource ForegroundDisabledBrush}" Text="Customise the legend icon."/>
+            </StackPanel>
+            <menu:Selector Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" Values="{Binding AvailableTypes}" SelectedValue="{Binding IconType}"/>
+        </Grid>
+        <Rectangle Height="01" Fill="{DynamicResource BorderSubtleBrush}"/>
+        <Grid ColumnDefinitions="*, Auto">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="h2" Text="Show Feedback" FontWeight="SemiBold"/>
+                <TextBlock FontSize="14" Foreground="{DynamicResource ForegroundDisabledBrush}" Text="Turn the desk feedback on/off."/>
+            </StackPanel>                
+            <ToggleSwitch Grid.Column="1" Theme="{StaticResource TitanToggleSwitchTheme}" IsChecked="{Binding ShowLevel}"/>
+        </Grid>
+    </StackPanel>
+</UserControl>

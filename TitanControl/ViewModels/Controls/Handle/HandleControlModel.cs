@@ -8,6 +8,7 @@ using TitanControl.Logging;
 using TitanControl.Models;
 using TitanControl.Models.Control;
 using TitanControl.Models.Control.Handle;
+using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.Services.Command.Action;
 using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
@@ -23,20 +24,33 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         private bool _isSelected;
         private bool _isMoving;
         private HandleInformation? _handleInformation;
-        private Bitmap? _image;
 
         protected HandleControlModel(
             HandleModel model)
         {
             Model = model;
+            Properties.PropertyChanged += Properties_PropertyChanged;
         }
 
+        private void Properties_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            OnPropertyChanged(e.PropertyName switch
+            {
+                nameof(Properties.HaloOverride) => nameof(Halo),
+                nameof(Properties.LegendOverride) => nameof(Legend),
+                nameof(Properties.IconOverride) => nameof(Icon),
+                _ => null
+            });
+
+        }
 
         public HandleModel Model { get; }
 
-        IControlModel IHandleControl.Model => Model;
+        IHandleModel IHandleControl.Model => Model;
 
         public ControlId ControlId => Model.ControlId;
+
+        public HandleProperties Properties => (HandleProperties)Model.Properties;
 
         public bool IsSelected
         {
@@ -65,34 +79,20 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public HandleType HandleType
         {
-            get => Model.HandleType;
-            set
-            {
-                if (Model.HandleType == value)
-                    return;
-
-                Model.HandleType = value;
-                OnPropertyChanged();
-            }
+            get => Model.Handle?.Type ?? HandleType.None;
         }
 
         public HandleKeyProfile KeyProfile
         {
-            get => Model.KeyProfile;
+            get => ((HandleProperties)Model.Properties).KeyProfile;
             set
             {
-                if (Model.KeyProfile == value)
+                if (((HandleProperties)Model.Properties).KeyProfile == value)
                     return;
 
-                Model.KeyProfile = value;
+                ((HandleProperties)Model.Properties).KeyProfile = value;
                 OnPropertyChanged();
             }
-        }
-
-        public Bitmap? Image
-        {
-            get => _image;
-            set => SetProperty(ref _image, value);
         }
 
         public HandleInformation? HandleInformation
@@ -104,20 +104,27 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
                     return;
 
                 _handleInformation = value;
-
-                Task.Run(TryLoadImage);
+                Model.Handle = new()
+                {
+                    TitanId = value!.TitanId,
+                    Type = value.Type,
+                };
 
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(TitanId));
                 OnPropertyChanged(nameof(Halo));
                 OnPropertyChanged(nameof(Legend));
+                OnPropertyChanged(nameof(HandleType));
+                OnPropertyChanged(nameof(UserNumber));
+                OnPropertyChanged(nameof(Icon));
             }
         }
 
-        public string? Halo => HandleInformation?.Halo ?? "#555555";
-        public string? Legend => HandleInformation?.Legend ?? "New Handle";
         public int? TitanId => HandleInformation?.TitanId;
         public string? UserNumber => HandleInformation?.UserNumber;
+        public string Halo => Properties.HaloOverride ?? HandleInformation?.Halo ?? "#555555";
+        public string Legend => Properties.LegendOverride ?? HandleInformation?.Legend ?? $"Handle {ControlId}";
+        public string? Icon => Properties.IconOverride ?? HandleInformation?.Icon;
 
         public ICommandMap? CommandMap { get; set; }
 
@@ -126,27 +133,6 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         public abstract Task ExecuteAsync(ICommandAction action);
 
         public abstract IWorkspaceControl Copy();
-
-        private async Task TryLoadImage()
-        {
-            if (HandleInformation is null)
-            {
-                Image = null;
-                return;
-            }
-
-            var imageUrl = HandleInformation.Icon;
-            if (imageUrl is null)
-            {
-                Image = null;
-                return;
-            }
-
-            var http = new HttpClient();
-            byte[] imageBytes = await http.GetByteArrayAsync(imageUrl);
-            using MemoryStream ms = new MemoryStream(imageBytes);
-            Image = new Bitmap(ms);
-        }
     }
 
     public abstract class HandleControlModel<TModel>

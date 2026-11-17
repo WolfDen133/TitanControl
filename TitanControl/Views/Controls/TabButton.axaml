@@ -7,10 +7,16 @@
              x:Class="TitanControl.Views.Controls.TabButton"
              x:Name="ButtonRoot"
              x:DataType="local:TabButton">
+    <UserControl.Styles>
+        <Style Selector="local|TabButton">
+            <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+        </Style>
+    </UserControl.Styles>
   <Button
       Command="{Binding #ButtonRoot.Command}"
       CommandParameter="{Binding #ButtonRoot.CommandParameter}"
-      BorderBrush="{DynamicResource BorderSubtleBrush}"
+      BorderBrush="{Binding #ButtonRoot.BorderBrush}"
       VerticalAlignment="Stretch"
       HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Stretch">

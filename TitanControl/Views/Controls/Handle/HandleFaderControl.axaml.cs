@@ -11,25 +11,34 @@ using System.Security.Cryptography.X509Certificates;
 using System.Threading.Channels;
 using System.Windows.Input;
 using TitanControl.Logging;
-using TitanControl.Models.Control.Handle;
+using TitanControl.Models.Control.Handle.Data;
 using TitanControl.Views.Controls.Layout.Grid;
 
 namespace TitanControl.Views.Controls.Handle
 {
-    [PseudoClasses(":pressed")]
+    [PseudoClasses(":button-pressed")]
     public class HandleFaderControl : HandleBaseControl
     {
-        public static readonly StyledProperty<double> ValueProperty =
-            AvaloniaProperty.Register<HandleFaderControl, double>(nameof(Value), 0d);
-
         public static readonly StyledProperty<double> CellHeightProperty =
             AvaloniaProperty.Register<HandleFaderControl, double>(nameof(CellHeightProperty), 0d);
 
         public static readonly StyledProperty<double> CellYSpanProperty =
             AvaloniaProperty.Register<HandleFaderControl, double>(nameof(CellYSpan), 0d);
 
+        public static readonly StyledProperty<double> ValueProperty =
+            AvaloniaProperty.Register<HandleFaderControl, double>(nameof(Value), 0d);
+
+        public static readonly StyledProperty<double> SensitivityProperty =
+            AvaloniaProperty.Register<HandleFaderControl, double>(nameof(Sensitivity), 1d);
+
         public static readonly StyledProperty<bool> ButtonEnabledProperty =
             AvaloniaProperty.Register<HandleFaderControl, bool>(nameof(ButtonEnabled), false);
+
+        public static readonly StyledProperty<FaderInteraction> ModeProperty =
+            AvaloniaProperty.Register<HandleFaderControl, FaderInteraction>(nameof(Mode));
+
+        public static readonly StyledProperty<FaderCurve> CurveProperty =
+            AvaloniaProperty.Register<HandleFaderControl, FaderCurve>(nameof(Curve));
 
         public static readonly StyledProperty<ICommand?> ButtonPressCommandProperty =
             AvaloniaProperty.Register<HandleButtonControl, ICommand?>(
@@ -40,8 +49,9 @@ namespace TitanControl.Views.Controls.Handle
                 nameof(ButtonReleaseCommand));
 
         public static readonly StyledProperty<ICommand?> FaderMovedCommandProperty =
-            AvaloniaProperty.Register<HandleFaderControl, ICommand?>(
-                nameof(FaderMovedCommand));
+            AvaloniaProperty.Register<HandleFaderControl, ICommand?>(nameof(FaderMovedCommand));
+
+
         private readonly Transitions _releaseTransitions =
         [
             new DoubleTransition
@@ -59,13 +69,9 @@ namespace TitanControl.Views.Controls.Handle
         private Rectangle? _pill;
 
         private bool _pointerDown = false;
+        private bool _buttonDown = false;
         private double _last = 0;
 
-        public FaderControlMode Mode
-        {
-            get;
-            set;
-        } = FaderControlMode.Relative;
 
         public double Min
         {
@@ -80,9 +86,16 @@ namespace TitanControl.Views.Controls.Handle
         } = 100;
        
 
-        public HandleFaderControl()
+        public FaderInteraction Mode
         {
-            Classes.CollectionChanged += (_, _) => HandleButtonEnabled();
+            get => GetValue(ModeProperty);
+            set => SetValue(ModeProperty, value);
+        }
+
+        public FaderCurve Curve
+        {
+            get => GetValue(CurveProperty);
+            set => SetValue(CurveProperty, value);
         }
 
         public ICommand? ButtonPressCommand
@@ -107,6 +120,13 @@ namespace TitanControl.Views.Controls.Handle
             get => GetValue(ValueProperty);
             set => SetValue(ValueProperty, value);
         }
+
+        public double Sensitivity
+        {
+            get => GetValue(SensitivityProperty);
+            set => SetValue(SensitivityProperty, value);
+        }
+
 
         public bool ButtonEnabled
         {
@@ -169,21 +189,33 @@ namespace TitanControl.Views.Controls.Handle
         {
             if (_info is null || _pressedOverlay is null)
                 return;
-
-            if (Classes.Contains("button"))
-            {
-                _info.PointerPressed += InfoButton_PointerPressed;
-                _info.PointerReleased += InfoButton_PointerReleased;
-                return;
-            }
-
-            _info.PointerPressed -= InfoButton_PointerPressed;
-            _info.PointerReleased -= InfoButton_PointerReleased;
         }
 
-        private void InfoButton_PointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+
+        private void HandleButtonPressed(PointerPressedEventArgs e)
         {
-            PseudoClasses.Set(":pressed", false);
+            e.Pointer.Capture(this);
+
+            _buttonDown = true;
+
+            if (_pressedOverlay is not null)
+            {
+                // Press is instant.
+                _pressedOverlay.Transitions = null;
+                _pressedOverlay.Opacity = 1;
+            }
+
+            PseudoClasses.Set(":button-pressed", true);
+
+            ButtonPressCommand?.Execute(null);
+
+            e.Handled = true;
+        }
+        private void HandleButtonRelease(Avalonia.Input.PointerReleasedEventArgs e)
+        {
+            PseudoClasses.Set(":button-pressed", false);
+
+            _buttonDown = false;
 
             if (_pressedOverlay is not null)
             {
@@ -199,35 +231,21 @@ namespace TitanControl.Views.Controls.Handle
             e.Handled = true;
         }
 
-        private void InfoButton_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-        {
-            if (!IsInteractable)
-                return;
-
-            e.Pointer.Capture(this);
-
-            if (_pressedOverlay is not null)
-            {
-                // Press is instant.
-                _pressedOverlay.Transitions = null;
-                _pressedOverlay.Opacity = 1;
-            }
-
-            PseudoClasses.Set(":pressed", true);
-
-            ButtonPressCommand?.Execute(null);
-
-            e.Handled = true;
-        }
-
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
 
-            _pointerDown = true;
-
             if (!IsInteractable)
                 return;
+
+            if (ButtonEnabled && 
+                _info!.Bounds.ContainsExclusive(e.GetCurrentPoint(this).Position))
+            {
+                HandleButtonPressed(e);
+                return;
+            } 
+
+            _pointerDown = true;
 
             e.Pointer.Capture(this);
 
@@ -252,6 +270,12 @@ namespace TitanControl.Views.Controls.Handle
         {
             base.OnPointerReleased(e);
 
+            if (_buttonDown)
+            {
+                HandleButtonRelease(e);
+                return;
+            }
+
             if (!_pointerDown)
                 return;
 
@@ -274,8 +298,8 @@ namespace TitanControl.Views.Controls.Handle
         {
             Value = Mode switch
             {
-                FaderControlMode.Relative => CalculateRelativeValue(cursor),
-                FaderControlMode.Absolute => CalculateAbsouluteValue(cursor),
+                FaderInteraction.Relative => CalculateRelativeValue(cursor),
+                FaderInteraction.Absolute => CalculateAbsouluteValue(cursor),
                 _ => 0
             };
 
@@ -301,7 +325,7 @@ namespace TitanControl.Views.Controls.Handle
                 return Value;
             }
 
-            double diff = ((_last - cursor.Y) / _fader!.Bounds.Height) * 100d;
+            double diff = ((_last - cursor.Y) / _fader!.Bounds.Height) * (100d * Sensitivity);
             _last = cursor.Y;
 
             return Math.Max(Math.Min(Value + diff, Max), Min);

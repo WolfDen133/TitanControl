@@ -51,6 +51,12 @@
     <Compile Update="Views\Controls\TabButton.axaml.cs">
       <DependentUpon>TabButton.axaml</DependentUpon>
     </Compile>
+    <Compile Update="Views\Pages\Components\InteractionCategory.axaml.cs">
+      <DependentUpon>InteractionCategory.axaml</DependentUpon>
+    </Compile>
+    <Compile Update="Views\Pages\Components\AppearanceCategory.axaml.cs">
+      <DependentUpon>AppearanceCategory.axaml</DependentUpon>
+    </Compile>
     <Compile Update="Views\Pages\SessionPage.axaml.cs">
       <DependentUpon>SessionPage.axaml</DependentUpon>
     </Compile>

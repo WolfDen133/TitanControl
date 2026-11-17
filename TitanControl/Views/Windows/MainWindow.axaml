@@ -110,6 +110,10 @@
                                         Easing="CubicEaseInOut"
                                         Property="Y"
                                         Duration="0:0:0.3"/>
+                                    <DoubleTransition
+                                        Easing="CubicEaseInOut"
+                                        Property="X"
+                                        Duration="0:0:0.3"/>
                                 </Transitions>
                             </TranslateTransform.Transitions>
                         </TranslateTransform>
@@ -134,6 +138,12 @@
                                     CornerRadius="10"/>
                         
                                 <pages:HandleBrowserPage
+                                    DataContext="{x:Null}"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    CornerRadius="10"/>
+
+                            <pages:OptionsPage
                                     DataContext="{x:Null}"
                                     HorizontalAlignment="Stretch"
                                     VerticalAlignment="Stretch"

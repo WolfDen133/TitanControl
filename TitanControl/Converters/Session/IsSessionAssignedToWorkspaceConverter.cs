@@ -5,7 +5,7 @@ using System.Globalization;
 using TitanControl.Models.Workspace;
 using TitanControl.Services.Session;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Session
 {
     public class IsSessionAssignedToWorkspaceConverter : IValueConverter
     {

@@ -14,13 +14,19 @@
     <UserControl.DataTemplates>
         <DataTemplate DataType="handle:HandleFaderModel">
             <handleControls:HandleFaderControl
-                IsSelected="{Binding IsSelected}"
                 CellHeight="{Binding #root.CellHeight}"
                 CellYSpan="{Binding Location.Height}"
-                Halo="{Binding Halo}"
+                IsSelected="{Binding IsSelected}"
                 IsMoving="{Binding IsMoving}"
-                UserNumber="{Binding UserNumber}"
                 Value="{Binding Value, Mode=TwoWay}"
+                UserNumber="{Binding UserNumber}"
+                Halo="{Binding Halo}"
+                Icon="{Binding Icon}"
+                Mode="{Binding Properties.Interaction}"
+                KeyProfile="{Binding Properties.KeyProfile}"
+                ButtonEnabled="{Binding Properties.ButtonEnabled}"
+                Sensitivity="{Binding Properties.Sensitivity}"
+                Curve="{Binding Properties.Curve}"
                 FaderMovedCommand="{Binding MoveCommand}"
                 />
         </DataTemplate>
@@ -28,6 +34,7 @@
             <handleControls:HandleButtonControl
                 Halo="{Binding Halo}"
                 Legend="{Binding Legend}"
+                Icon="{Binding Icon}"
                 KeyProfile="{Binding KeyProfile}"
                 IsSelected="{Binding IsSelected}"
                 IsMoving="{Binding IsMoving}"

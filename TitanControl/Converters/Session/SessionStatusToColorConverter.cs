@@ -6,9 +6,9 @@ using System;
 using System.Globalization;
 using TitanControl.Services.Session;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Session
 {
-    internal class SessionStatusToNextColorConverter : IValueConverter
+    internal class SessionStatusToColorConverter : IValueConverter
     {
         public object Convert(
         object? value,
@@ -27,11 +27,11 @@ namespace TitanControl.Converters
             var resourceKey = state switch
             {
                 SessionConnectionState.Available => "AccentColor",
-                SessionConnectionState.Disabled => "AccentColorL",
-                SessionConnectionState.Enabled => "SuccessColor",
-                SessionConnectionState.Connected => "DangerColor",
+                SessionConnectionState.Disabled => "ForegroundSecondary",
+                SessionConnectionState.Enabled => "AccentColorL",
+                SessionConnectionState.Connected => "SuccessColor",
                 SessionConnectionState.Connecting => "WarningColor",
-                SessionConnectionState.Unreachable => "SuccessColor",
+                SessionConnectionState.Unreachable => "DangerColor",
                 _ => "BorderBrush"
             };
 

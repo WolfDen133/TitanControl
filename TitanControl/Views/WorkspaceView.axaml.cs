@@ -55,6 +55,9 @@ namespace TitanControl.Views
         {
             base.OnLoaded(e);
 
+            if (Design.IsDesignMode)
+                return;
+
             Dispatcher.Post(() =>
             {
                 Model.PropertyChanged += Model_PropertyChanged;

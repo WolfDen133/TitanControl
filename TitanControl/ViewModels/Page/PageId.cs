@@ -5,5 +5,6 @@
         None,
         Session,
         HandleBrowser,
+        Options
     }
 }

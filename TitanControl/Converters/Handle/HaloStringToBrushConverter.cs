@@ -5,7 +5,7 @@ using Avalonia.Media;
 using System;
 using System.Globalization;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Handle
 {
     internal class HaloStringToBrushConverter : IValueConverter
     {

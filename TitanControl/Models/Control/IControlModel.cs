@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using System;
+using System.Drawing;
 using System.Text.Json.Serialization;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Workspace;
@@ -9,10 +10,12 @@ namespace TitanControl.Models.Control
 {
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
     [JsonDerivedType(typeof(GroupControlModel), "group")]
-    [JsonDerivedType(typeof(ButtonHandleModel), "button")]
-    [JsonDerivedType(typeof(FaderHandleModel), "fader")]
+    [JsonDerivedType(typeof(ButtonModel), "button")]
+    [JsonDerivedType(typeof(FaderModel), "fader")]
     public interface IControlModel : ISaveModel
     {
+        Guid Id { get; init; }
+
         ControlId ControlId { get; }
         Rectangle Location { get; set; }
 

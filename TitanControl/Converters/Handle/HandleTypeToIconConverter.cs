@@ -9,7 +9,7 @@ using TitanControl.WebAPI;
 using TitanControl.WebAPI.Data;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Handle
 {
 
     public class HandleTypeToIconConverter : IValueConverter

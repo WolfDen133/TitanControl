@@ -8,5 +8,6 @@
       <ResourceInclude Source="avares://TitanControl/Views/Controls/Menu/TitanHandleButton.axaml"/>
       <ResourceInclude Source="avares://TitanControl/Views/Controls/Menu/ViewModeSelector.axaml"/>
       <ResourceInclude Source="avares://TitanControl/Views/Controls/Toolbar/InfoPanel.axaml"/>
+      <ResourceInclude Source="avares://TitanControl/Views/Controls/Menu/Selector.axaml"/>
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

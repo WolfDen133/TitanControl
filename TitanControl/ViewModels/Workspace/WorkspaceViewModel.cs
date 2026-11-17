@@ -198,7 +198,7 @@ namespace TitanControl.ViewModels.Workspace
                 var openPage = workspaceAction switch
                 {
                     WorkspaceAction.Assign => PageId.HandleBrowser,
-                    // Options
+                    WorkspaceAction.Options => PageId.Options,
                     _ => PageId.None
                 };
 
@@ -286,8 +286,8 @@ namespace TitanControl.ViewModels.Workspace
         {
             HandleModel controlModel = _addingControlType switch
             {
-                ControlId.Fader => new FaderHandleModel(),
-                ControlId.Button => new ButtonHandleModel(),
+                ControlId.Fader => new FaderModel(),
+                ControlId.Button => new ButtonModel(),
                 _ => throw new ArgumentOutOfRangeException(nameof(_addingControlType), $"No control type defined for {_addingControlType}")
             };
 
@@ -329,9 +329,24 @@ namespace TitanControl.ViewModels.Workspace
                 return;
 
             RequestPage?.Invoke(this, new()
-                { Page = PageId.HandleBrowser });
+            {
+                Page = PageId.HandleBrowser 
+            });
 
             _waitingForHandles = true;
+        }
+
+        private void Options()
+        {
+            if (Action == WorkspaceAction.None
+                || SelectedControls.Count == 0)
+                return;
+
+            RequestPage?.Invoke(this, new()
+            { 
+                Page = PageId.Options 
+            });
+        
         }
 
         public void ConfirmAssign(List<Handle> handles)
@@ -400,16 +415,7 @@ namespace TitanControl.ViewModels.Workspace
             
             Log.Information($"Moved {control.GetType().Name} to {to} in workspace {CurrentWorkspace.Name}.", LoggingCategory);
         }
-        private void Options()
-        {
-            if (Action == WorkspaceAction.None
-                || SelectedControls.Count == 0)
-                return;
 
-            // Open the options page for the selected controls
-            // And make changes
-            // Clear selected control list and reset action
-        }
 
         public ValueTask DisposeAsync()
         {

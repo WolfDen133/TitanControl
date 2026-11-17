@@ -47,6 +47,11 @@ namespace TitanControl.Services.Command.Map
             {
                 [CommandEvent.FaderMove] = async (handleReference, data) => _session?.Playbacks.Play(handleReference, data)
             });
+
+            _commandMap.Add((HandleType.Cue, HandleKeyProfile.Flash), new()
+            {
+                [CommandEvent.FaderMove] = async (handleReference, data) => _session?.Playbacks.Play(handleReference, data)
+            });
         }
 
         public Task ExecuteAsync(HandleKeyProfile profile, ApiHandle? handle, ICommandAction action)

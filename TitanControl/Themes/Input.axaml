@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:menu="using:TitanControl.Views.Controls.Menu">
 
 
       <ControlTheme
@@ -51,25 +52,23 @@
                                 x:Name="PART_TextPresenter"
                                 VerticalAlignment="Center"
                                 Text="{TemplateBinding Text}"
+                                CaretIndex="{TemplateBinding CaretIndex}"
+                                SelectionStart="{TemplateBinding SelectionStart}"
+                                SelectionEnd="{TemplateBinding SelectionEnd}"
                                 CaretBrush="{DynamicResource AccentBrush}"
-                                SelectionBrush="{DynamicResource SelectionBrush}"/>
+                                SelectionBrush="{DynamicResource SelectionBrush}"
+                                Cursor="IBeam"/>
 
                         </ScrollViewer>
 
                         <TextBlock
                             x:Name="PART_Placeholder"
+                            Grid.Column="0"
                             Text="{TemplateBinding Watermark}"
-                            FontSize="{Binding FontSize,
-                                               RelativeSource={RelativeSource TemplatedParent}}"
-                            FontFamily="{Binding FontFamily,
-                                                 RelativeSource={RelativeSource TemplatedParent}}"
-                            FontWeight="{Binding FontWeight,
-                                                 RelativeSource={RelativeSource TemplatedParent}}"
-                            FontStyle="{Binding FontStyle,
-                                                RelativeSource={RelativeSource TemplatedParent}}"
                             Foreground="{DynamicResource ForegroundPlaceholderBrush}"
                             VerticalAlignment="Center"
-                            IsHitTestVisible="False"/>
+                            IsHitTestVisible="False"
+                            FontSize="{Binding #PART_TextPresenter.FontSize}"/>
 
                         <ContentPresenter Grid.Column="1"
                                           Content="{TemplateBinding InnerRightContent}"/>
@@ -87,7 +86,7 @@
                     Value="{DynamicResource BackgroundLBrush}"/>
         </Style>
 
-        <Style Selector="^:focus">
+        <Style Selector="^:focus-within">
             <Setter Property="BorderBrush"
                     Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Background"
@@ -104,6 +103,7 @@
         <Style Selector="^ /template/ TextBlock#PART_Placeholder">
             <Setter Property="IsVisible"
                     Value="False"/>
+           
         </Style>
 
         <Style Selector="^:empty /template/ TextBlock#PART_Placeholder">
@@ -197,7 +197,8 @@
                                                 CornerRadius="0,5,0,0"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Stretch"
-                                                IsEnabled="True">
+                                                IsEnabled="True"
+                                                Cursor="Hand">
 
                                                 <Svg
                                                     Width="10"
@@ -216,7 +217,8 @@
                                                 CornerRadius="0,0,5,0"
                                                 HorizontalAlignment="Stretch"
                                                 VerticalAlignment="Stretch"
-                                                IsEnabled="True">
+                                                IsEnabled="True"
+                                                Cursor="Hand">
 
                                                 <Svg
                                                     Width="10"
@@ -349,7 +351,8 @@
                             <Border
                                 Grid.Column="1"
                                 Background="{TemplateBinding BorderBrush}"
-                                CornerRadius="0,4,4,0">
+                                CornerRadius="0,4,4,0"
+                                Cursor="Hand">
                                 <Panel>
                                     <Svg
                                         Width="10"
@@ -489,7 +492,8 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
-                        Padding="3">
+                        Padding="3"
+                        Cursor="Hand">
 
                         <Path
                             x:Name="PART_CheckMark"
@@ -618,7 +622,8 @@
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
                     CornerRadius="{TemplateBinding CornerRadius}"
-                    Padding="{TemplateBinding Padding}">
+                    Padding="{TemplateBinding Padding}"
+                    Cursor="Hand">
 
                     <ContentPresenter
                         Content="{TemplateBinding Content}"
@@ -662,8 +667,347 @@
 
     </ControlTheme>
 
+    <ControlTheme
+        x:Key="TitanToggleSwitchTheme"
+        TargetType="ToggleSwitch">
+
+        <Setter Property="Foreground"
+                Value="{DynamicResource ForegroundBrush}"/>
+
+        <Setter Property="Background"
+                Value="{DynamicResource BackgroundDBrush}"/>
+
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource BorderSubtleBrush}"/>
+
+        <Setter Property="BorderThickness"
+                Value="1"/>
+
+        <Setter Property="CornerRadius"
+                Value="12"/>
+
+        <Setter Property="Margin"
+                Value="2 0"/>
+
+        <Setter Property="HorizontalAlignment"
+                Value="Left"/>
+
+        <Setter Property="FontSize"
+                Value="14"/>
+
+        <Setter Property="FontWeight"
+                Value="Normal"/>
+
+        <!-- Applied internally to PART_MovingKnobs -->
+        <Setter Property="KnobTransitions">
+            <Transitions>
+                <DoubleTransition
+                    Property="(Canvas.Left)"
+                    Duration="0:0:0.2"
+                    Easing="CubicEaseInOut"/>
+            </Transitions>
+        </Setter>
+
+        <Setter Property="Template">
+            <ControlTemplate>
+
+                <Grid ColumnDefinitions="Auto,Auto,Auto">
+
+                    <!-- Switch track -->
+                    <Border
+                        x:Name="PART_Track"
+                        Grid.Column="0"
+                        Width="42"
+                        Height="24"
+                        Cursor="Hand"
+                        VerticalAlignment="Center"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+
+                        <Canvas
+                            HorizontalAlignment="Center"
+                            Width="40"
+                            Margin="4"
+                            Height="22"
+                            ClipToBounds="True">
+
+                            <!-- Travel distance: 42 - 16 - 2*3 = 20 -->
+                            <Panel
+                                x:Name="PART_SwitchKnob"
+                                Width="18"
+                                Height="22"
+                                IsHitTestVisible="False"/>
+
+                            <!-- The built-in ToggleSwitch moves this panel -->
+                           <Panel
+                                x:Name="PART_MovingKnobs"
+                                Width="16"
+                                Height="22"
+                                Canvas.Left="0"
+                                Margin="0">
+
+                                <Ellipse
+                                    x:Name="PART_Thumb"
+                                    Width="16"
+                                    Height="16"
+                                    VerticalAlignment="Center"
+                                    Fill="{DynamicResource ForegroundSecondaryBrush}">
+
+                                    <Ellipse.RenderTransform>
+                                        <TranslateTransform X="4"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Panel>
+
+                        </Canvas>
+
+                    </Border>
+
+                    <!-- Label spacing -->
+                    <Border
+                        Grid.Column="1"
+                        Width="8"
+                        IsVisible="{Binding Content,
+                            RelativeSource={RelativeSource TemplatedParent},
+                            Converter={StaticResource InvertedObjectIsNullConverter}}"/>
+
+                    <!-- Label -->
+                    <ContentPresenter
+                        Grid.Column="2"
+                        Name="PART_ContentPresenter"
+                        Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        FontSize="{TemplateBinding FontSize}"
+                        Foreground="{TemplateBinding Foreground}"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding Content,
+                            RelativeSource={RelativeSource TemplatedParent},
+                            Converter={StaticResource InvertedObjectIsNullConverter}}"/>
+
+                </Grid>
+
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Hover -->
+        <Style Selector="^:pointerover">
+            <Setter Property="Background"
+                    Value="{DynamicResource BackgroundLBrush}"/>
+
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource BorderBrush}"/>
+        </Style>
+
+        <!-- Checked -->
+        <Style Selector="^:checked">
+            <Setter Property="Background"
+                    Value="{DynamicResource AccentBrush}"/>
+
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <!-- Checked thumb -->
+        <Style Selector="^:checked /template/ Ellipse#PART_Thumb">
+            <Setter Property="Fill"
+                    Value="{DynamicResource ForegroundBrush}"/>
+        </Style>
+
+        <!-- Pressed -->
+        <Style Selector="^:pressed">
+            <Setter Property="Background"
+                    Value="{DynamicResource AccentLLBrush}"/>
+
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource AccentLLBrush}"/>
+        </Style>
+
+        <!-- Disabled -->
+        <Style Selector="^:disabled">
+            <Setter Property="Background"
+                    Value="{DynamicResource BackgroundLLBrush}"/>
+
+            <Setter Property="Foreground"
+                    Value="{DynamicResource ForegroundDisabledBrush}"/>
+
+            <Setter Property="Opacity"
+                    Value="0.5"/>
+        </Style>
+
+    </ControlTheme>
+    <ControlTheme
+        x:Key="TitanSliderTheme"
+        TargetType="Slider">
+
+    <Setter Property="Foreground"
+            Value="{DynamicResource ForegroundBrush}"/>
+
+    <Setter Property="Background"
+            Value="{DynamicResource BackgroundDBrush}"/>
+
+    <Setter Property="BorderBrush"
+            Value="{DynamicResource BorderSubtleBrush}"/>
+
+    <Setter Property="BorderThickness"
+            Value="1"/>
+
+    <Setter Property="MinWidth"
+            Value="100"/>
+
+    <Setter Property="Height"
+            Value="26"/>
+
+    <Setter Property="Margin"
+            Value="2 0"/>
+
+    <Setter Property="Template">
+        <ControlTemplate>
+
+            <Grid MinWidth="{TemplateBinding MinWidth}"
+                  Height="{TemplateBinding Height}">
+
+                <!-- Background track -->
+                <Border
+                    Height="6"
+                    VerticalAlignment="Center"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="3"
+                    IsHitTestVisible="False"/>
+
+                <!-- Avalonia handles positioning and sizing -->
+                <Track
+                    x:Name="PART_Track"
+                    Minimum="{TemplateBinding Minimum}"
+                    Maximum="{TemplateBinding Maximum}"
+                    Value="{TemplateBinding Value}"
+                    Orientation="Horizontal"
+                    IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+
+                    <!-- Filled portion of slider -->
+                    <Track.DecreaseButton>
+                        <RepeatButton
+                            x:Name="PART_DecreaseButton"
+                            Background="{DynamicResource AccentBrush}"
+                            BorderThickness="0"
+                            Padding="0"
+                            Focusable="False"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch">
+
+                            <RepeatButton.Template>
+                                <ControlTemplate>
+                                    <Grid
+                                        Background="Transparent"
+                                        VerticalAlignment="Stretch"
+                                        HorizontalAlignment="Stretch">
+
+                                        <Border
+                                            Height="6"
+                                            Margin="0 0 -10 0"
+                                            VerticalAlignment="Center"
+                                            HorizontalAlignment="Stretch"
+                                            Background="{TemplateBinding Background}"
+                                            CornerRadius="3"
+                                            IsHitTestVisible="False"/>
+
+                                    </Grid>
+                                </ControlTemplate>
+                            </RepeatButton.Template>
+
+                        </RepeatButton>
+                    </Track.DecreaseButton>
+                  
+
+                    <!-- Unfilled section -->
+                    <Track.IncreaseButton>
+                        <RepeatButton
+                            x:Name="PART_IncreaseButton"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Focusable="False"
+                            Padding="0">
+
+                            <RepeatButton.Template>
+                                <ControlTemplate>
+                                    <Border
+                                        Background="Transparent"/>
+                                </ControlTemplate>
+                            </RepeatButton.Template>
+
+                        </RepeatButton>
+                    </Track.IncreaseButton>
+
+                    <!-- Thumb -->
+                    <Track.Thumb>
+                        <Thumb
+                            x:Name="PART_Thumb"
+                            Width="16"
+                            Height="16"
+                            Background="{DynamicResource ForegroundSecondaryBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="2"
+                            Cursor="Hand">
+
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Ellipse
+                                        Fill="{TemplateBinding Background}"
+                                        Stroke="{TemplateBinding BorderBrush}"
+                                        StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                </ControlTemplate>
+                            </Thumb.Template>
+
+                        </Thumb>
+                    </Track.Thumb>
+
+                </Track>
+
+            </Grid>
+
+        </ControlTemplate>
+    </Setter>
+
+    <!-- Hover -->
+    <Style Selector="^:pointerover">
+        <Setter Property="Background"
+                Value="{DynamicResource BackgroundLBrush}"/>
+
+        <Setter Property="BorderBrush"
+                Value="{DynamicResource BorderBrush}"/>
+    </Style>
+
+    <!-- Thumb hover -->
+    <Style Selector="^ /template/ Thumb#PART_Thumb:pointerover">
+        <Setter Property="Background"
+                Value="{DynamicResource ForegroundBrush}"/>
+    </Style>
+
+    <!-- Thumb dragging -->
+    <Style Selector="^:pressed /template/ Thumb#PART_Thumb">
+        <Setter Property="Background"
+                Value="{DynamicResource AccentLLBrush}"/>
+    </Style>
+
+    <!-- Disabled -->
+    <Style Selector="^:disabled">
+        <Setter Property="Background"
+                Value="{DynamicResource BackgroundLLBrush}"/>
+
+        <Setter Property="Foreground"
+                Value="{DynamicResource ForegroundDisabledBrush}"/>
+
+        <Setter Property="Opacity"
+                Value="0.5"/>
+    </Style>
+
+</ControlTheme>
+
     <Design.PreviewWith>
-        <Border Padding="10" Background="{DynamicResource BackgroundBrush}" Width="200"> 
+        <Border Padding="10" Background="{DynamicResource BackgroundBrush}" Width="300"> 
             <UniformGrid Columns="2" RowSpacing="10" ColumnSpacing="10">
                 <TextBox Theme="{StaticResource TitanTextBoxTheme}" Text="Hello world"/>
                 <TextBox IsEnabled="False" Theme="{StaticResource TitanTextBoxTheme}" PlaceholderText="Hello world"/>
@@ -685,6 +1029,10 @@
                 <CheckBox IsEnabled="False" Theme="{StaticResource TitanCheckBoxTheme}"/>
                 <Button Content="Hello World" Theme="{StaticResource TitanButtonTheme}"/>
                 <Button IsEnabled="False" Content="Hello World" Theme="{StaticResource TitanButtonTheme}"/>
+                <ToggleSwitch Theme="{StaticResource TitanToggleSwitchTheme}"/>
+                <ToggleSwitch IsEnabled="False" Theme="{StaticResource TitanToggleSwitchTheme}"/>
+                <Slider Theme="{StaticResource TitanSliderTheme}"/>
+                <Slider IsEnabled="False" Theme="{StaticResource TitanSliderTheme}"/>
             </UniformGrid>
         </Border>
     </Design.PreviewWith>

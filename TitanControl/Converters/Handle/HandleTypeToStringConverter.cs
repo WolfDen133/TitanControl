@@ -11,7 +11,7 @@ using static System.Runtime.InteropServices.JavaScript.JSType;
 using TitanControl.WebAPI.Data.Conversion;
 using Avalonia.Data;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Handle
 {
 
     public class HandleTypeToStringConverter : IValueConverter

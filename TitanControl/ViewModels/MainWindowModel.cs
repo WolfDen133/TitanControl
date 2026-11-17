@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using TitanControl.Events;
@@ -18,6 +19,7 @@ using TitanControl.Services.Workspace;
 using TitanControl.ViewModels.Controls.Toolbar;
 using TitanControl.ViewModels.Page;
 using TitanControl.ViewModels.Page.HandleBrowser;
+using TitanControl.ViewModels.Page.Options;
 using TitanControl.ViewModels.Workspace;
 using TitanControl.Views.Controls.Toolbar.Button;
 using TitanControl.Views.Controls.Toolbar.Buttons;
@@ -32,6 +34,7 @@ namespace TitanControl.ViewModel
 
         private readonly List<PageId> _pageHistory = new();
         private readonly List<PageId> _requestedPages = new();
+        private readonly SemaphoreSlim _navigationLock = new(1, 1);
 
         private bool _editMode = false;
         private bool _isGoingBack;
@@ -91,23 +94,24 @@ namespace TitanControl.ViewModel
             WorkspaceModel.RequestPage += OnRequestPage;
         }
 
-        private async void OnRequestPage(object? sender, PageRequestedEventArgs e)
+        private async void OnRequestPage(
+            object? sender,
+            PageRequestedEventArgs e)
         {
             if (e.Page == PageId.None)
                 return;
 
-            if (e.Opening)
-                await NavigateTo(e.Page);
-            else
-                await NavigateAway(e.Page);
+            await NavigateAsync(e.Page, e.Opening);
         }
 
-        public async void OnPageDialogClosed(object? sender, DialogClosedEventArgs args)
+        public async void OnPageDialogClosed(
+            object? sender,
+            DialogClosedEventArgs args)
         {
             if (sender is not IPageModel page)
                 return;
 
-            await NavigateAway(page.Id);
+            await NavigateAsync(page.Id, false);
         }
 
         public void EnableEditMode(bool enable = true)
@@ -125,14 +129,13 @@ namespace TitanControl.ViewModel
             handleBrowser.DialogClosed += HandleBrowser_DialogClosed;
 
             await RegisterPageModel(PageId.HandleBrowser, handleBrowser);
+            await RegisterPageModel(PageId.Options, new OptionsModel(WorkspaceModel));
         }
 
         private void HandleBrowser_DialogClosed(object? sender, DialogClosedEventArgs e)
         {
             if (e.Result is not List<Handle> handles)
                 return;
-
-            Log.Debug($"{handles.Any()}");
 
             WorkspaceModel.ConfirmAssign(handles);
         }
@@ -307,6 +310,23 @@ namespace TitanControl.ViewModel
             RequestSplash?.Invoke(this, false);
         }
 
+        private async Task NavigateAsync(PageId id, bool opening)
+        {
+            await _navigationLock.WaitAsync();
+
+            try
+            {
+                if (opening)
+                    await NavigateTo(id);
+                else
+                    await NavigateAway(id);
+            }
+            finally
+            {
+                _navigationLock.Release();
+            }
+        }
+
         private async Task NavigateTo(PageId id)
         {
             if (!PageModels.ContainsKey(id))
@@ -340,27 +360,22 @@ namespace TitanControl.ViewModel
             if (index < 0)
                 return;
 
-            bool isCurrentPage =
-                index == _pageHistory.Count - 1;
+            bool isCurrentPage = index == _pageHistory.Count - 1;
 
-            // Remove THIS page, regardless of where it is.
             _pageHistory.RemoveAt(index);
 
-            // It wasn't the visible page.
-            // Nothing visually needs to change.
             if (!isCurrentPage)
                 return;
 
-            if (PageModels.ContainsKey(id))
+            if (PageModels.TryGetValue(id, out var page))
+            {
                 await SetPageVisible(id, false);
+            }
 
-            // Reveal whatever was underneath.
             if (_pageHistory.Count > 0)
             {
                 var previousId = _pageHistory[^1];
-
-                if (PageModels.ContainsKey(previousId))
-                    await SetPageVisible(previousId, true);
+                await SetPageVisible(previousId, true);
             }
         }
 
@@ -396,7 +411,7 @@ namespace TitanControl.ViewModel
 
             CurrentPage = visible ? page : PageId.None;
              
-            if (visible)
+            if (visible) 
                 await selected.OnOpenAsync();
             else
                 await selected.OnCloseAsync();

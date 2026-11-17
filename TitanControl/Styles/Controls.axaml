@@ -22,6 +22,8 @@
             </ComboBox>
             <Button Content="Button" Classes="app-input"/>
             <CheckBox/>
+            <Slider/>
+            <ToggleSwitch/>
             <handle:HandleButtonControl/>
             <handle:HandleFaderControl/>
             <buttons:ToolbarButton Height="100" Text="Button" Path="/Assets/Icons/add-control.svg"/>
@@ -113,6 +115,14 @@
     </Style>
      <Style Selector="CheckBox">
        <Setter Property="Theme" Value="{StaticResource TitanCheckBoxTheme}"/>
+         <Setter Property="FontSize" Value="16"/>
+    </Style>
+    <Style Selector="Slider">
+       <Setter Property="Theme" Value="{StaticResource TitanSliderTheme}"/>
+         <Setter Property="FontSize" Value="16"/>
+    </Style>
+    <Style Selector="ToggleSwitch">
+       <Setter Property="Theme" Value="{StaticResource TitanToggleSwitchTheme}"/>
          <Setter Property="FontSize" Value="16"/>
     </Style>
 </Styles>

@@ -15,6 +15,8 @@ namespace TitanControl.ViewModels.Page
     {
         public virtual PageId Id { get; } = PageId.None;
 
+        public PageState State { get; } = PageState.Closed;
+
         public event PageRequestHandler? RequestOpen;
         public event PageRequestHandler? RequestClose;
 

@@ -1,0 +1,142 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:components="using:TitanControl.Views.Controls.Components"
+                    xmlns:controls="using:TitanControl.Views.Controls.Menu"
+                    xmlns:objectmodel="using:System.Collections.ObjectModel">
+
+    <!--
+        Additional resources
+        Using Control Themes:
+            https://docs.avaloniaui.net/docs/basics/user-interface/styling/control-themes
+        Using Theme Variants:
+            https://docs.avaloniaui.net/docs/guides/styles-and-resources/how-to-use-theme-variants
+    -->
+
+    <Design.PreviewWith>
+        <StackPanel Spacing="10">
+            <StackPanel Background="{DynamicResource SystemRegionBrush}">
+                <controls:Selector>
+                    <controls:Selector.Values>
+                        <objectmodel:ObservableCollection x:TypeArguments="x:Object">
+                            <x:String>Hello</x:String>
+                            <x:String>World</x:String>
+                        </objectmodel:ObservableCollection>
+                    </controls:Selector.Values>
+                </controls:Selector>
+            </StackPanel>
+        </StackPanel>
+    </Design.PreviewWith>
+
+    <ControlTheme x:Key="{x:Type controls:Selector}"
+                  TargetType="controls:Selector">
+        <Setter Property="Background" Value="{DynamicResource BackgroundLBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border CornerRadius="{TemplateBinding CornerRadius}" 
+                        ClipToBounds="True"
+                        Background="{TemplateBinding Background}">
+                    <Panel>
+                        <Border
+                            x:Name="PART_Border"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ZIndex="20"
+                            Margin="-0.2"
+                            />
+                        <Panel
+                            x:Name="PART_SelectorPanel">
+                       
+                            <Border
+                                x:Name="PART_SelectorIndicator"
+                                Background="{DynamicResource AccentBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Stretch"
+                                IsHitTestVisible="False">
+
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition
+                                            Property="Width"
+                                            Duration="0:0:0.3"
+                                            Easing="CubicEaseInOut"/>
+                                    </Transitions>
+                                </Border.Transitions>
+
+                                <Border.RenderTransform>
+                                    <TranslateTransform>
+                                        <TranslateTransform.Transitions>
+                                            <Transitions>
+                                                <DoubleTransition
+                                                    Property="X"
+                                                    Duration="0:0:0.3"
+                                                    Easing="CubicEaseInOut"/>
+                                            </Transitions>
+                                        </TranslateTransform.Transitions>
+                                    </TranslateTransform>
+                                </Border.RenderTransform>
+                            </Border>
+                        
+                        
+                            <ItemsControl 
+                                x:Name="PART_ItemsControl"
+                                ItemsSource="{TemplateBinding Values}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel
+                                            Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button 
+                                            Classes="itemButton"
+                                            Command="{Binding $parent[controls:Selector].SelectCommand}" 
+                                            CommandParameter="{Binding}"
+                                            BorderThickness="0"
+                                            Padding="12 8"
+                                            Foreground="{TemplateBinding Foreground}"
+                                            CornerRadius="0"
+                                            Content="{Binding}">
+                                            <Button.Styles>
+                                                <Style Selector="Button">
+                                                    <Setter Property="Background" Value="Transparent"/>
+
+                                                    <Style Selector="^ ContentPresenter">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ForegroundSecondaryBrush}"/>
+                                                        <Setter Property="FontSize" Value="18"/>
+                                                    </Style>
+
+                                                    <Style Selector="^:focus">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </Style>
+                                                    <Style Selector="^:focus-visible">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </Style>
+                                                    <Style Selector="^:focus-within">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </Style>
+                                                    <Style Selector="^:pointerover">
+                                                        <Setter Property="Background" Value="#5a999999"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+                                                    </Style>
+                                                </Style>
+                                            </Button.Styles>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Panel>
+                        
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+            
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

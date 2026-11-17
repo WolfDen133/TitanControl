@@ -191,8 +191,6 @@ public partial class MainWindow : Window
             page.IsVisible = false;
             page.State = PageState.Closed;
         }
-
-        Log.Debug($"Closing page {page.Id}");
     }
 
     private void ScanPages()
@@ -314,8 +312,8 @@ public partial class MainWindow : Window
         {
             Dock.Top => new(0d, 0d, radius, radius),
             Dock.Bottom => new(radius, radius, 0d, 0d),
-            Dock.Left => new(0d, radius, 0d, radius),
-            Dock.Right => new(radius, 0d, radius, 0d),
+            Dock.Left => new(0d, radius, radius, 0d),
+            Dock.Right => new(radius, 0d, 0d, radius),
             _ => new(radius, radius, radius, radius)
         };
     }
@@ -325,9 +323,9 @@ public partial class MainWindow : Window
         return dock switch
         {
             Dock.Top => new(0d, -PageAnchor.Bounds.Height),
-            Dock.Bottom => new(0d, +PageAnchor.Bounds.Height),
+            Dock.Bottom => new(0d, PageAnchor.Bounds.Height),
             Dock.Left => new(-PageAnchor.Bounds.Width, 0d),
-            Dock.Right => new(+PageAnchor.Bounds.Width, 0d),
+            Dock.Right => new(PageAnchor.Bounds.Width, 0d),
             _ => new(0, 0)
         };
     }

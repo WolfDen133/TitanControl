@@ -6,7 +6,7 @@ using System;
 using System.Globalization;
 using TitanControl.Services.Session;
 
-namespace TitanControl.Converters
+namespace TitanControl.Converters.Session
 {
     internal class SessionStatusToBrushConverter : IValueConverter
     {

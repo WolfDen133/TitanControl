@@ -1,12 +1,20 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:converters="using:TitanControl.Converters"
+                    xmlns:session="using:TitanControl.Converters.Session"
+                    xmlns:control="using:TitanControl.Converters.Control"
+                    xmlns:handle="using:TitanControl.Converters.Handle"
+                    xmlns:page="using:TitanControl.Converters.Page"
                     >
-    <converters:SessionStatusToBrushConverter x:Key="SessionStatusToBrushConverter"/>
-    <converters:SessionStatusToNextBrushConverter x:Key="SessionStatusToNextBrushConverter"/>
-
-    <converters:SessionStatusToColorConverter x:Key="SessionStatusToColorConverter"/>
-    <converters:SessionStatusToNextColorConverter x:Key="SessionStatusToNextColorConverter"/>
+    <session:SessionStatusToBrushConverter x:Key="SessionStatusToBrushConverter"/>
+    <session:SessionStatusToNextBrushConverter x:Key="SessionStatusToNextBrushConverter"/>
+    <session:SessionStatusToColorConverter x:Key="SessionStatusToColorConverter"/>
+    <session:SessionStatusToNextColorConverter x:Key="SessionStatusToNextColorConverter"/>
+    <session:IsSessionAssignedToWorkspaceConverter x:Key="IsSessionAssignedToWorkspaceConverter"/>
+    <session:IsSessionAssignedToWorkspaceConverter Invert="True" x:Key="InvertedSessionAssignedToWorkspaceConverter"/>
+    <session:SessionStateToVisibilityConverter x:Key="SessionStateToVisibilityConverter"/>
+    <session:SessionsMatchConverter x:Key="SessionsMatchConverter"/>
+    <session:SessionsMatchConverter Inverted="True" x:Key="InvertedSessionsMatchConverter"/>
 
     <converters:EnumMatchConverter x:Key="EnumMatchConverter"/>
 
@@ -19,17 +27,17 @@
     <converters:ObservableCollectionIsEmptyToBoolConverter x:Key="ObservableCollectionIsEmptyToBoolConverter"/>
     <converters:ObservableCollectionIsEmptyToBoolConverter Inverted="True" x:Key="InvertedObservableCollectionIsEmptyToBoolConverter"/>
     
-    <converters:IsSessionAssignedToWorkspaceConverter x:Key="IsSessionAssignedToWorkspaceConverter"/>
-    <converters:IsSessionAssignedToWorkspaceConverter Invert="True" x:Key="InvertedSessionAssignedToWorkspaceConverter"/>
 
-    <converters:HaloStringToBrushConverter x:Key="HaloStringToBrushConverter"/>
-    
-    <converters:SessionStateToVisibilityConverter x:Key="SessionStateToVisibilityConverter"/>
-    <converters:SessionsMatchConverter x:Key="SessionsMatchConverter"/>
-    <converters:SessionsMatchConverter Inverted="True" x:Key="InvertedSessionsMatchConverter"/>
-    
-    <converters:HandleTypeToIconConverter x:Key="HandleTypeToIconConverter"/>
-    <converters:HandleTypeToStringConverter x:Key="HandleTypeToStringConverter"/>
+    <handle:HaloStringToBrushConverter x:Key="HaloStringToBrushConverter"/>
+    <handle:HandleTypeToIconConverter x:Key="HandleTypeToIconConverter"/>
+    <handle:HandleTypeToStringConverter x:Key="HandleTypeToStringConverter"/>
+    <handle:HandleTypeToKeyProfileConverter x:Key="HandleTypeToKeyProfileConverter"/>
+
+    <control:ControlListToTypeConverter x:Key="ControlListToTypeConverter"/>
+    <control:ControlListToKeyProfileConverter x:Key="ControlListToKeyProfileConverter"/>
+
+    <page:OptionCategoryToIconConverter x:Key="OptionCategoryToIconConverter"/>
+
 
 
 </ResourceDictionary>

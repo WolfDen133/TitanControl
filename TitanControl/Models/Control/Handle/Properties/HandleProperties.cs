@@ -1,0 +1,103 @@
+﻿using ExCSS;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using TitanControl.ViewModels.Workspace.Controls.Handle;
+
+namespace TitanControl.Models.Control.Handle.Properties
+{
+    public abstract class HandleProperties : IHandleProperties, INotifyPropertyChanged
+    {
+        private readonly Dictionary<string, object?> _values = new();
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public abstract ControlId Type { get; }
+
+        public string? HaloOverride
+        {
+            set => Set("haloOverride", value, nameof(HaloOverride));
+            get => Get<string?>("haloOverride", null);
+        }
+
+        public string? LegendOverride
+        {
+            set => Set("legendOverride", value, nameof(LegendOverride));
+            get => Get<string?>("legendOverride", null);
+        }
+
+        public string? IconOverride
+        {
+            set => Set("iconOverride", value, nameof(IconOverride));
+            get => Get<string?>("iconOverride", null);
+        }
+
+        public HandleKeyProfile KeyProfile
+        {
+            set => Set("keyProfile", value, nameof(KeyProfile));
+            get => Get<HandleKeyProfile>("keyProfile", HandleKeyProfile.None);
+        }
+
+        public bool ShowLegend
+        {
+            set => Set("showLegend", value, nameof(ShowLegend));
+            get => Get<bool>("showLegend", true);
+        }
+
+        public bool ShowHalo
+        {
+            set => Set("showHalo", value, nameof(ShowHalo));
+            get => Get<bool>("showHalo", true);
+        }
+
+        public bool ShowIcon
+        {
+            set => Set("showIcon", value, nameof(ShowIcon));
+            get => Get<bool>("showIcon", true);
+        }
+
+        public bool ShowStatus
+        {
+            set => Set("showStatus", value, nameof(ShowStatus));
+            get => Get<bool>("showStatus", true);
+        }
+
+        public bool IsLocked
+        {
+            set => Set("isLocked", value, nameof(IsLocked));
+            get => Get<bool>("isLocked", false);
+        }
+
+        public void Set<T>(string key, T value, string? propertyName = null)
+        {
+            if (_values.TryGetValue(key, out object? existing) &&
+                Equals(existing, value))
+                return;
+
+            _values[key] = value;
+
+            OnPropertyChanged(propertyName ?? key);
+        }
+
+        public T Get<T>(string key, T defaultValue = default!)
+        {
+            return (_values.TryGetValue(key, out object? value) && value is T typed)
+                ? typed
+                : defaultValue;
+        }
+
+        public object? this[string key]
+        {
+            get => _values.TryGetValue(key, out var value) ? value : null;
+            set => _values[key] = value;
+        }
+
+        public void OnPropertyChanged(string name)
+        {
+            PropertyChanged?.Invoke(this,
+                new PropertyChangedEventArgs(name));
+        }
+    }
+}

@@ -1,21 +1,24 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using TitanControl.Models.Control.Handle.Data;
+using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data;
 
 namespace TitanControl.Models.Control.Handle
 {
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
-    [JsonDerivedType(typeof(ButtonHandleModel), "button")]
-    [JsonDerivedType(typeof(FaderHandleModel), "fader")]
+    [JsonDerivedType(typeof(ButtonModel), "button")]
+    [JsonDerivedType(typeof(FaderModel), "fader")]
     public interface IHandleModel : IControlModel
     {
-        int TitanId { get; set; }
-        HandleType HandleType { get; set; }
-        HandleKeyProfile KeyProfile { get; set; }
+        
+        HandleAssignment? Handle { get; set; }
+        IHandleProperties Properties { get; }
     }
 }
