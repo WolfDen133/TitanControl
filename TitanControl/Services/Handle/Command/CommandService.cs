@@ -5,10 +5,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
-using TitanControl.Services.Command.Map;
+using TitanControl.Services.Handle.Command.Map;
 using TitanControl.Services.Session;
 
-namespace TitanControl.Services.Command
+namespace TitanControl.Services.Handle.Command
 {
     public class CommandService : ICommandService
     {
@@ -52,6 +52,11 @@ namespace TitanControl.Services.Command
 
             commandMap.Initialize();
             _map[controlType] = commandMap;
+        }
+
+        public void OnPropertyChanged(string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
 }

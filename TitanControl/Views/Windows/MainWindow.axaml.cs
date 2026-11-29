@@ -86,18 +86,13 @@ public partial class MainWindow : Window
         if (Design.IsDesignMode || !Model.EditMode)
             return;
 
-        double height = PART_Toolbar.CalculateHeight(e.NewSize.Width);
-
-        SetToolbarHeightImmediately(height);
-        PART_Toolbar.DoResize(height);
-
-        if (Model.CurrentPage == PageId.None)
-            SetPagePositionImmediately(false);
+        DoResize();
     }
 
     public async Task InitializationCompleted()
     {
         Dispatcher.Post(ScanPages, DispatcherPriority.Loaded);
+        Dispatcher.Post(DoResize, DispatcherPriority.Render);
 
         // Cheeky but feels smoother
         await Task.Delay(200);
@@ -105,13 +100,7 @@ public partial class MainWindow : Window
         SetSplashVisible(false);
     }
 
-    public void SetSplashVisible(bool isVisible = true)
-    {
-        PART_Splash.Opacity = isVisible ? 1 : 0;
-        PART_Splash.IsHitTestVisible = isVisible;
 
-        PART_Content.IsHitTestVisible = !isVisible;
-    }
 
     private async void OnToolButtonClicked(object? sender, ToolButtonPressedEventArgs e)
     {
@@ -148,6 +137,26 @@ public partial class MainWindow : Window
 
         await ClosePage(page);
     }
+
+    private void SetSplashVisible(bool isVisible = true)
+    {
+        PART_Splash.Opacity = isVisible ? 1 : 0;
+        PART_Splash.IsHitTestVisible = isVisible;
+
+        PART_Content.IsHitTestVisible = !isVisible;
+    }
+
+    private void DoResize()
+    {
+        double height = PART_Toolbar.CalculateHeight(e.NewSize.Width);
+
+        SetToolbarHeightImmediately(height);
+        PART_Toolbar.DoResize(height);
+
+        if (Model.CurrentPage == PageId.None)
+            SetPagePositionImmediately(false);
+    }
+
 
     private async Task OpenPage(BasePage page)
     {

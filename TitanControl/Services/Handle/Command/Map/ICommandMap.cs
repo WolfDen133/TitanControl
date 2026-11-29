@@ -1,10 +1,10 @@
 ﻿using System.Threading.Tasks;
-using TitanControl.Services.Command.Action;
+using TitanControl.Services.Handle.Command.Action;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data;
 using ApiHandle = TitanControl.WebAPI.Data.Model.Handle;
 
-namespace TitanControl.Services.Command.Map
+namespace TitanControl.Services.Handle.Command.Map
 {
     public interface ICommandMap
     {
