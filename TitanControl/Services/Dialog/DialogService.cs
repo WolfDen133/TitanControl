@@ -111,5 +111,19 @@ namespace TitanControl.Services.Dialog
 
             return file[0]!.Path.LocalPath;
         }
+
+        public async Task<string?> ShowOpenFileAsync(FilePickerOpenOptions options)
+        {
+            var toplevel = TopLevel.GetTopLevel(_parent);
+
+            var file = await toplevel!.StorageProvider.OpenFilePickerAsync(options);
+
+            if (file is null || file.Count < 1)
+                return null;
+
+            Logging.Log.Debug(file[0].Path.ToString());
+
+            return file[0]!.Path.LocalPath;
+        }
     }
 }

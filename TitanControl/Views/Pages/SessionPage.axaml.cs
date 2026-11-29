@@ -72,7 +72,9 @@ namespace TitanControl.Views.Pages
             if (Design.IsDesignMode)
                 return;
 
-			Model.PropertyChanged -= Model_PropertyChanged;
+            if (DataContext is SessionPageModel)
+			    Model.PropertyChanged -= Model_PropertyChanged;
+
             ConnectedSession.PointerEntered -= ConnectedSession_PointerEntered;
             ConnectedSession.PointerExited -= ConnectedSession_PointerExited;
         }

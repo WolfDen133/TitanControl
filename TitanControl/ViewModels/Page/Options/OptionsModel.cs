@@ -12,6 +12,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TitanControl.ViewModels.Workspace;
 using TitanControl.ViewModels.Workspace.Controls;
+using TitanControl.Services.Dialog;
 
 namespace TitanControl.ViewModels.Page.Options
 {
@@ -24,6 +25,7 @@ namespace TitanControl.ViewModels.Page.Options
         private ObservableCollection<IWorkspaceControl> _selectedControls = new();
 
         private WorkspaceViewModel _workspace;
+
         private IHandleControl? _selectedControl;
         private IOptionCategory _selectedCategory = null!;
         private OptionCategories _category;
@@ -73,18 +75,20 @@ namespace TitanControl.ViewModels.Page.Options
             }
         }
 
-        public ObservableCollection<IOptionCategory> Categories { get; } =
-        [
-            new HandleCategoryModel(),
-            new AppearanceCategoryModel(),
-            new InteractionCategoryModel(),
-            new WorkspaceCategoryModel(),
-        ];
+        public ObservableCollection<IOptionCategory> Categories { get; set; }
 
         public event EventHandler<DialogClosedEventArgs>? DialogClosed;
 
         public override Task InitializeAsync()
         {
+            Categories = 
+            [
+                new HandleCategoryModel(),
+                new AppearanceCategoryModel(),
+                new InteractionCategoryModel(),
+                new WorkspaceCategoryModel()
+            ];
+
             ShowCategory(OptionCategories.Handle);
 
             return base.InitializeAsync();

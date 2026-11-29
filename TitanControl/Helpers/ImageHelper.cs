@@ -8,17 +8,31 @@ namespace TitanControl.Helpers
 {
     public class ImageHelper
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = new();
 
         public static async Task<Bitmap?> LoadImageAsync(string path)
         {
             return await Task.Run(async () =>
             {
-                var bytes = await _httpClient.GetByteArrayAsync(path);
+                byte[] bytes;
+                if (IsNetworkImage(path)) 
+                    bytes = await _httpClient.GetByteArrayAsync(path);
+                else 
+                    bytes = await File.ReadAllBytesAsync(path);
                 using var stream = new MemoryStream(bytes);
 
                 return new Bitmap(stream);
             });
+        }
+
+        public static bool IsNetworkImage(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            return Uri.TryCreate(path, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp ||
+                    uri.Scheme == Uri.UriSchemeHttps);
         }
     }
 }

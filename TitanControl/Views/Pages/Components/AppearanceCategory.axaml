@@ -46,6 +46,17 @@
                 <TextBlock FontSize="14" Foreground="{DynamicResource ForegroundDisabledBrush}" Text="Customise the legend icon."/>
             </StackPanel>
             <menu:Selector Grid.Row="4" Grid.Column="2" VerticalAlignment="Center" Values="{Binding AvailableTypes}" SelectedValue="{Binding IconType}"/>
+            <Grid Grid.Row="4" Grid.Column="3" ColumnDefinitions="*, Auto" ColumnSpacing="5" >
+                <TextBox VerticalAlignment="Center" Text="{Binding IconString}"/>
+                <controls:IconButton 
+                    Grid.Column="1"
+                    Command="{Binding OpenPickerCommand}">
+                    <controls:IconButton.Icon>
+                        <Svg Path="/Assets/Icons/folder.svg" CurrentColor="{DynamicResource ForegroundSecondary}"/>
+                    </controls:IconButton.Icon>
+                </controls:IconButton>
+                
+            </Grid>
         </Grid>
         <Rectangle Height="01" Fill="{DynamicResource BorderSubtleBrush}"/>
         <Grid ColumnDefinitions="*, Auto">
@@ -55,5 +66,6 @@
             </StackPanel>                
             <ToggleSwitch Grid.Column="1" Theme="{StaticResource TitanToggleSwitchTheme}" IsChecked="{Binding ShowLevel}"/>
         </Grid>
+
     </StackPanel>
 </UserControl>

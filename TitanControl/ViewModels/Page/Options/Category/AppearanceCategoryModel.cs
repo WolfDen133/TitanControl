@@ -1,6 +1,8 @@
 ﻿using Avalonia.Controls.Converters;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -9,6 +11,7 @@ using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle.Data;
+using TitanControl.Services.Dialog;
 using TitanControl.ViewModel;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data.Model;
@@ -28,6 +31,7 @@ namespace TitanControl.ViewModels.Page.Options.Category
         private AppearanceTypes _haloType;
         private AppearanceTypes _legendType;
         private AppearanceTypes _iconType;
+
 
         public ObservableCollection<object?> AvailableTypes { get; } = [.. Enum.GetValues<AppearanceTypes>()];
 
@@ -84,7 +88,8 @@ namespace TitanControl.ViewModels.Page.Options.Category
             get => _icon;
             set
             {
-                IconOverride = _icon = value;
+                IconOverride = value;
+                _icon = value ?? string.Empty;
 
                 OnPropertyChanged(nameof(IconString));
             }
@@ -162,6 +167,23 @@ namespace TitanControl.ViewModels.Page.Options.Category
         {
             get;
             set;
+        }
+
+        [RelayCommand]
+        public async Task OpenPicker()
+        {
+            var path = await App.DialogService.ShowOpenFileAsync(new FilePickerOpenOptions
+            {
+                Title = "Select a new icon",
+                FileTypeFilter = [ FilePickerFileTypes.ImageAll ],
+                AllowMultiple = false,
+                SuggestedFileName = IconOverride
+            });
+
+            if (path == null)
+                return;
+
+            IconString = path;
         }
     }
 }

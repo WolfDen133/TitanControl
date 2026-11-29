@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using TitanControl.Helpers;
 using TitanControl.Logging;

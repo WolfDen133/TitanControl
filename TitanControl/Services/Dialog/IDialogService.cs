@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using Avalonia.Platform.Storage;
+using System.Threading.Tasks;
 
 namespace TitanControl.Services.Dialog
 {
@@ -22,5 +23,6 @@ namespace TitanControl.Services.Dialog
 
         Task<string?> ShowSaveFileAsync(string title, string sugguested);
         Task<string?> ShowOpenFileAsync(string title);
+        Task<string?> ShowOpenFileAsync(FilePickerOpenOptions options);
     }
 }
