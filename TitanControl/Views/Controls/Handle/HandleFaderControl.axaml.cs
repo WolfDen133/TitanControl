@@ -83,7 +83,7 @@ namespace TitanControl.Views.Controls.Handle
         {
             get;
             set;
-        } = 100;
+        } = 1.0;
        
 
         public FaderInteraction Mode

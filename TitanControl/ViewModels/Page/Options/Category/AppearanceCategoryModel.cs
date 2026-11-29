@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle.Data;
 using TitanControl.ViewModel;
+using TitanControl.ViewModels.Page.Options.Property;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data.Model;
 
@@ -25,9 +26,9 @@ namespace TitanControl.ViewModels.Page.Options.Category
         private string _legend = string.Empty;
         private string _icon = string.Empty;
 
-        private AppearanceTypes _haloType;
-        private AppearanceTypes _legendType;
-        private AppearanceTypes _iconType;
+        private AppearanceType _haloType;
+        private AppearanceType _legendType;
+        private AppearanceType _iconType;
 
         public ObservableCollection<object?> AvailableTypes { get; } = [.. Enum.GetValues<AppearanceTypes>()];
 

@@ -4,11 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace TitanControl.ViewModels.Page.Options
+namespace TitanControl.ViewModels.Page.Options.Editor
 {
-    public enum AppearanceTypes
+    internal class PropertyEditorFactory
     {
-        Inherit,
-        Custom
     }
 }

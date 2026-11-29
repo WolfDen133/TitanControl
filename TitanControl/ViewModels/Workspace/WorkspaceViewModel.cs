@@ -17,7 +17,7 @@ using TitanControl.Logging;
 using TitanControl.Models.Control;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Workspace;
-using TitanControl.Services.Command;
+using TitanControl.Services.Handle.Command;
 using TitanControl.Services.Session;
 using TitanControl.Services.Workspace;
 using TitanControl.ViewModel;
