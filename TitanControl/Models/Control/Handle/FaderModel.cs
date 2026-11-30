@@ -13,7 +13,7 @@ namespace TitanControl.Models.Control.Handle
         [JsonIgnore]
         public FaderProperties FaderProperties { get; } = new();
 
-        public override IHandleProperties Properties => FaderProperties;
+        public override IHandleProperties Properties => (IHandleProperties)FaderProperties;
 
         public override HandleFaderModel ToInstance()
         {

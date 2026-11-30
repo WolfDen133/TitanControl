@@ -5,8 +5,8 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using TitanControl.Models.Control.Handle.Data;
 using TitanControl.Models.Control.Handle.Properties;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data;
 

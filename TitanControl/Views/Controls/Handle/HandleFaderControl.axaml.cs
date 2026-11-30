@@ -11,7 +11,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Threading.Channels;
 using System.Windows.Input;
 using TitanControl.Logging;
-using TitanControl.Models.Control.Handle.Data;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.Views.Controls.Layout.Grid;
 
 namespace TitanControl.Views.Controls.Handle
@@ -312,7 +312,7 @@ namespace TitanControl.Views.Controls.Handle
         private double CalculateAbsouluteValue(Point cursor)
         {
             double value = 
-                ((_fader!.Bounds.Height - cursor.Y) / _fader.Bounds.Height) * 100d;
+                ((_fader!.Bounds.Height - cursor.Y) / _fader.Bounds.Height);
 
             return Math.Max(Math.Min(value, Max), Min);
         }
@@ -325,7 +325,7 @@ namespace TitanControl.Views.Controls.Handle
                 return Value;
             }
 
-            double diff = ((_last - cursor.Y) / _fader!.Bounds.Height) * (100d * Sensitivity);
+            double diff = ((_last - cursor.Y) / _fader!.Bounds.Height) * Sensitivity;
             _last = cursor.Y;
 
             return Math.Max(Math.Min(Value + diff, Max), Min);
@@ -336,8 +336,8 @@ namespace TitanControl.Views.Controls.Handle
             if (_progress is null || _fader is null)
                 return;
 
-            double valueHeight = _fader!.Bounds.Height * (Value / 100d);
-            double pillHeight = (_fader!.Bounds.Height - _pill!.Bounds.Height) * (Value / 100d);
+            double valueHeight = _fader!.Bounds.Height * (Value / Max);
+            double pillHeight = (_fader!.Bounds.Height - _pill!.Bounds.Height) * (Value / Max);
 
             _progress.Height = valueHeight;
             Canvas.SetBottom(_progress, 0);

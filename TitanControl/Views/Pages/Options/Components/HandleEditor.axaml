@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:controls="using:TitanControl.Views.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:handle="using:TitanControl.ViewModels.Page.Options.Property.Editor.Handle"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="100"
+             x:Class="TitanControl.Views.Pages.Options.Components.HandleEditor"
+             x:DataType="handle:HandleEditorModel">
+  <Border 
+                Background="{DynamicResource BackgroundLBrush}" 
+                Padding="5" 
+                Margin="10"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                CornerRadius="15"
+                BorderThickness="1"
+                Classes="drop-m">
+                <Grid ColumnSpacing="10" ColumnDefinitions="Auto, *, Auto">
+                    <Svg Margin="6" CurrentColor="{DynamicResource Foreground}" Width="38" Path="{Binding Handle.Type, Converter={StaticResource HandleTypeToIconConverter}, TargetNullValue='/Assets/Icons/trigger.svg', FallbackValue='/Assets/Icons/trigger.svg'}"/>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock FontSize="16" Text="{Binding Handle.Legend, TargetNullValue='No Handle Assigned', FallbackValue='No Handle Assigned'}" FontWeight="SemiBold"/>
+                        <TextBlock FontSize="12" Foreground="{DynamicResource ForegroundSecondaryBrush}">
+                            <Run Text="{Binding Handle.Type, FallbackValue='-'}"/>
+                            <Run Text="●"/>
+                            <Run Text="{Binding Handle.UserNumber, FallbackValue='-'}"/>
+                        </TextBlock>
+
+                    </StackPanel>
+                    <Border 
+                        Grid.Column="2"
+                        Padding="4">
+                        <controls:IconButton
+                            Grid.Column="2"
+                            Text="Change Handle..."
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            />
+                    </Border>
+                </Grid>
+            </Border>
+</UserControl>

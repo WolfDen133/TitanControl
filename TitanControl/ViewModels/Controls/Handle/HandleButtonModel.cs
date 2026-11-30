@@ -6,7 +6,6 @@ using System.Windows.Input;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Handle.Properties;
-using TitanControl.Services.Command.Map;
 using TitanControl.Services.Handle.Command.Action;
 using TitanControl.Services.Session;
 

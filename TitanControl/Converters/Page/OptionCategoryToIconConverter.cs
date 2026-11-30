@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
-using TitanControl.ViewModels.Page.Options;
+using TitanControl.ViewModels.Page.Options.Category;
 
 namespace TitanControl.Converters.Page
 {

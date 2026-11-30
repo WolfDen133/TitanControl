@@ -19,12 +19,20 @@ namespace TitanControl.Views.Controls.Menu
 {
     public partial class Selector : TemplatedControl
     {
-        public static readonly StyledProperty<ObservableCollection<object>?> ValuesProperty =
-        AvaloniaProperty.Register<Selector, ObservableCollection<object>?>(nameof(Values));
+        private IEnumerable? _itemSource;
 
-        public static readonly StyledProperty<object?> SelectedValueProperty =
+        public static readonly DirectProperty<Selector, IEnumerable?> ItemsSourceProperty =
+            AvaloniaProperty.RegisterDirect<Selector, IEnumerable?>(
+                nameof(ItemsSource), 
+                i => i.ItemsSource,
+                (s, i) => s.ItemsSource = i);
+
+        public static readonly StyledProperty<ObservableCollection<object>?> ItemsProperty =
+            AvaloniaProperty.Register<Selector, ObservableCollection<object>?>(nameof(Items));
+
+        public static readonly StyledProperty<object?> SelectedItemProperty =
             AvaloniaProperty.Register<Selector, object?>(
-                nameof(SelectedValue),
+                nameof(SelectedItem),
                 defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
         public static readonly StyledProperty<double> ItemSpacingProperty =
@@ -33,16 +41,22 @@ namespace TitanControl.Views.Controls.Menu
         public static readonly StyledProperty<double> LineThicknessProperty =
             AvaloniaProperty.Register<Selector, double>(nameof(LineThickness), 1);
 
-        public ObservableCollection<object>? Values
+        public IEnumerable? ItemsSource
         {
-            get => GetValue(ValuesProperty);
-            set => SetValue(ValuesProperty, value);
+            get => _itemSource;
+            set => SetAndRaise(ItemsSourceProperty, ref _itemSource, value);
         }
 
-        public object? SelectedValue
+        public ObservableCollection<object>? Items
         {
-            get => GetValue(SelectedValueProperty);
-            set => SetValue(SelectedValueProperty, value);
+            get => GetValue(ItemsProperty);
+            set => SetValue(ItemsProperty, value);
+        }
+
+        public object? SelectedItem
+        {
+            get => GetValue(SelectedItemProperty);
+            set => SetValue(SelectedItemProperty, value);
         }
 
         public double ItemSpacing
@@ -68,13 +82,16 @@ namespace TitanControl.Views.Controls.Menu
 
         static Selector()
         {
-            SelectedValueProperty.Changed.AddClassHandler<Selector>(
+            SelectedItemProperty.Changed.AddClassHandler<Selector>(
                 (selector, _) => selector.UpdateSelection());
         }
 
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
         {
             base.OnApplyTemplate(e);
+
+            if (Items == null)
+                GenerateItems();
 
             _selectorPanel = e.NameScope.Find<Panel>("PART_SelectorPanel");
             _selectorIndicator = e.NameScope.Find<Border>("PART_SelectorIndicator");
@@ -88,7 +105,7 @@ namespace TitanControl.Views.Controls.Menu
 
             UpdateLines();
 
-            SelectedValue ??= Values?.FirstOrDefault();
+            SelectedItem ??= Items?.FirstOrDefault();
 
             UpdateSelection();
         }
@@ -101,16 +118,26 @@ namespace TitanControl.Views.Controls.Menu
             UpdateSelection();
         }
 
+        private void GenerateItems()
+        {
+            if (ItemsSource == null)
+            {
+                Log.Warning($"No item source assigned to '{GetType()}'");
+            }
+
+            Items = [.. ItemsSource!];
+        }
+
         private void UpdateSelection(bool withTransitions = true)
         {
             if (_selectorPanel == null ||
                 _selectorIndicator == null ||
                 _itemsControl == null ||
-                Values == null)
+                Items == null)
                 return;
 
-            int index = Values.ToList()
-                .FindIndex(x => Equals(x, SelectedValue));
+            int index = Items.ToList()
+                .FindIndex(x => Equals(x, SelectedItem));
 
             if (index < 0)
             {
@@ -206,7 +233,7 @@ namespace TitanControl.Views.Controls.Menu
         [RelayCommand]
         public void Select(object? value)
         {
-            SelectedValue = value;
+            SelectedItem = value;
         }
     }
 }

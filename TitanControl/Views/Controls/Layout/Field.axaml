@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:controls="using:TitanControl.Views.Controls.Layout">
+        xmlns:controls="using:TitanControl.Views.Controls.Layout"
+        xmlns:layout="using:Avalonia.Layout">
 
   <!--
     Additional resources 
@@ -10,27 +11,75 @@
          https://docs.avaloniaui.net/docs/guides/styles-and-resources/how-to-use-theme-variants
   -->
   
-  <Design.PreviewWith>
-    <StackPanel Width="400" Spacing="10">      
-        <StackPanel Background="{DynamicResource SystemRegionBrush}">
-          <controls:Field Text="Hello world">
-              <TextBox/>
-          </controls:Field>
-        </StackPanel>
-    </StackPanel>
+  <Design.PreviewWith>   
+      <Border Width="200">
+            <controls:Field Text="Hello world" Description="hello world">
+                <TextBox/>
+            </controls:Field>
+      </Border>
   </Design.PreviewWith>
  
   <ControlTheme x:Key="{x:Type controls:Field}" TargetType="controls:Field">
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Spacing="5">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{TemplateBinding Text}" Classes="header"/>
-                <TextBlock IsVisible="{TemplateBinding Required}" Text="*" VerticalAlignment="Top" Classes="subtitle" Foreground="{DynamicResource ForegroundDisabledBrush}"/>
-            </StackPanel>
-            <ContentControl Grid.Row="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Content="{TemplateBinding Content}"/>
-        </StackPanel>
-      </ControlTemplate>
+
+            <Grid x:Name="PART_MainGrid"
+                  RowDefinitions="Auto,*"
+                  ColumnDefinitions="*">
+
+                <!-- Header -->
+
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="12">
+
+                    <ContentControl
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Content="{TemplateBinding BeforeContent}"
+                        IsVisible="{TemplateBinding BeforeContent,
+                            Converter={StaticResource InvertedObjectIsNullConverter}}"/>
+
+                    <StackPanel VerticalAlignment="Center">
+
+                        <StackPanel Orientation="Horizontal">
+
+                            <TextBlock
+                                Text="{TemplateBinding Text}"
+                                Classes="h3"/>
+
+                            <TextBlock
+                                IsVisible="{TemplateBinding Required}"
+                                Text="*"
+                                VerticalAlignment="Top"
+                                Classes="subtitle"
+                                Foreground="{DynamicResource ForegroundDisabledBrush}"/>
+
+                        </StackPanel>
+
+                        <TextBlock
+                            IsVisible="{TemplateBinding Description,
+                                Converter={StaticResource InvertedObjectIsNullConverter}}"
+                            
+                            Text="{TemplateBinding Description}"
+                            Classes="h4"
+                            Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+
+                    </StackPanel>
+
+                </StackPanel>
+
+                <!-- Field content -->
+
+                <ContentPresenter
+                    x:Name="PART_ContentPresenter"
+                    Grid.Row="1"
+                    Content="{TemplateBinding Content}"
+                    ContentTemplate="{TemplateBinding ContentTemplate}"/>
+
+            </Grid>
+
+        </ControlTemplate>
     </Setter>
   </ControlTheme>
 </ResourceDictionary>

@@ -6,185 +6,76 @@ using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Logging;
-using TitanControl.Models.Control.Handle.Data;
 using TitanControl.Services.Dialog;
 using TitanControl.ViewModel;
-using TitanControl.ViewModels.Page.Options.Property;
+using TitanControl.ViewModels.Page.Options.Property.Control;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
+using TitanControl.ViewModels.Page.Options.Property.Attribute;
 using TitanControl.WebAPI.Data.Model;
+using TitanControl.ViewModels.Page.Options.Property.Editor.Appearance;
 
 namespace TitanControl.ViewModels.Page.Options.Category
 {
-    public partial class AppearanceCategoryModel : BaseViewModel, IOptionCategory
+    public partial class AppearanceCategoryModel : BaseCategoryModel
     {
-        public OptionCategories Category => OptionCategories.Appearance;
-        public string Name => "Appearance Options";
-        public string Description => "Configure the controls visual & reactive appearance.";
+        public override OptionCategories Category => OptionCategories.Appearance;
+        public override string Name => "Appearance Options";
+        public override string Description => "Configure the controls visual & reactive appearance.";
 
-        private Color _halo;
-        private string _legend = string.Empty;
-        private string _icon = string.Empty;
-
-        private AppearanceType _haloType;
-        private AppearanceType _legendType;
-        private AppearanceType _iconType;
-
-
-        public ObservableCollection<object?> AvailableTypes { get; } = [.. Enum.GetValues<AppearanceTypes>()];
-
-
-        [ObservableProperty]
-        private bool isSelected = false;
+        public ObservableCollection<object?> AvailableTypes { get; } = [.. Enum.GetValues<AppearanceType>()];
 
         private IHandleControl _control = null!;
 
-        public async Task OnOpen(IHandleControl selectedControl)
+        public AppearanceCategoryModel(ControlPropertyModel editing) : base(editing)
+        { }
+
+        protected override void OnEditingChanged(object? sender, PropertyChangedEventArgs e)
         {
-            _control = selectedControl;
-            
-            _halo = Color.Parse(_control.Halo);
-            _legend = _control.Legend;
-            _icon = _control.Icon ?? string.Empty;
+            base.OnPropertyChanged();
 
-            _haloType = HaloOverride == null ? AppearanceTypes.Inherit : AppearanceTypes.Custom;
-            _legendType = LegendOverride == null ? AppearanceTypes.Inherit : AppearanceTypes.Custom;
-            _iconType = IconOverride == null ? AppearanceTypes.Inherit : AppearanceTypes.Custom;
+            if (e.PropertyName is nameof(ShowStatus))
+                OnPropertyChanged(nameof(ShowStatus));
+        }
 
-            OnPropertyChanged(nameof(HaloColor));
-            OnPropertyChanged(nameof(LegendString));
-            OnPropertyChanged(nameof(IconString));
-            OnPropertyChanged(nameof(HaloType));
-            OnPropertyChanged(nameof(LegendType));
-            OnPropertyChanged(nameof(IconType));
-        } 
+        [Property(
+            "Display Legend",
+            CustomEditor = typeof(LegendEditorModel),
+            Order = 10)]
+        public ControlPropertyModel Legend => Editing;
 
-        public Color HaloColor
+        [Property(
+            "Display Halo",
+            CustomEditor = typeof(HaloEditorModel),
+            Order = 20)]
+        public ControlPropertyModel Halo => Editing;
+
+
+        [Property(
+            "Display Icon",
+            CustomEditor = typeof(IconEditorModel),
+            Order = 30)]
+        public ControlPropertyModel Icon => Editing;
+
+        [Property(
+            "Show Status",
+            Description = "Display the desk feedback for this handle.",
+            Order = 40)]
+        public bool ShowStatus
         {
-            get => _halo;
+            get => Editing.ShowStatus;
             set
             {
-                _halo = value;
-                HaloOverride = _halo.ToString();
+                if (value == ShowStatus)
+                    return;
 
-                OnPropertyChanged(nameof(HaloColor));
+                Editing.ShowStatus = value;
+                OnPropertyChanged(nameof(ShowStatus));
             }
-        }
-
-        public string LegendString
-        {
-            get => _legend;
-            set
-            {
-                LegendOverride = _legend = value;
-                OnPropertyChanged(nameof(LegendString));
-            }
-        }
-
-        public string? IconString
-        {
-            get => _icon;
-            set
-            {
-                IconOverride = value;
-                _icon = value ?? string.Empty;
-
-                OnPropertyChanged(nameof(IconString));
-            }
-        }
-
-        public string Placeholder => _control.HandleInformation?.Legend ?? _control.HandleType.ToString();
-
-        public AppearanceTypes HaloType
-        {
-            get => _haloType;
-            set
-            {
-                if (SetProperty(ref _haloType, value, nameof(HaloType)))
-                    HaloOverride = value == AppearanceTypes.Custom ? HaloColor.ToString() : null;
-            }
-        }
-
-        public AppearanceTypes LegendType
-        {
-            get => _legendType;
-            set
-            {
-                if (SetProperty(ref _legendType, value, nameof(LegendType)))
-                    LegendOverride = value == AppearanceTypes.Custom ? LegendString : null;
-            }
-        }
-
-        public AppearanceTypes IconType
-        {
-            get => _iconType;
-            set
-            {
-                if (SetProperty(ref _iconType, value, nameof(IconType)))
-                    IconOverride = value == AppearanceTypes.Custom ? IconString : null;
-            }
-        }
-
-        private string? HaloOverride
-        {
-            get => _control.Properties.HaloOverride;
-            set => _control.Properties.HaloOverride = value;
-        }
-
-        private string? LegendOverride
-        {
-            get => _control.Properties.LegendOverride;
-            set => _control.Properties.LegendOverride = value;
-        }
-
-        private string? IconOverride
-        {
-            get => _control.Properties.IconOverride;
-            set => _control.Properties.IconOverride = value;
-        }
-
-        public bool ShowLegend
-        {
-            get => _control.Properties.ShowLegend;
-            set => _control.Properties.ShowLegend = value;
-        }
-
-        public bool ShowIcon
-        {
-            get => _control.Properties.ShowIcon;
-            set => _control.Properties.ShowIcon = value;
-        }
-
-        public bool ShowHalo
-        {
-            get => _control.Properties.ShowHalo;
-            set => _control.Properties.ShowHalo = value;
-        }
-
-        public bool ShowLevel
-        {
-            get;
-            set;
-        }
-
-        [RelayCommand]
-        public async Task OpenPicker()
-        {
-            var path = await App.DialogService.ShowOpenFileAsync(new FilePickerOpenOptions
-            {
-                Title = "Select a new icon",
-                FileTypeFilter = [ FilePickerFileTypes.ImageAll ],
-                AllowMultiple = false,
-                SuggestedFileName = IconOverride
-            });
-
-            if (path == null)
-                return;
-
-            IconString = path;
         }
     }
 }

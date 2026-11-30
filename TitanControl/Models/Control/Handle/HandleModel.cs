@@ -3,8 +3,8 @@ using System;
 using System.Drawing;
 using System.Text.Json.Serialization;
 using TitanControl.Disk.Converter;
-using TitanControl.Models.Control.Handle.Data;
 using TitanControl.Models.Control.Handle.Properties;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.Services.Session;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data;
@@ -30,6 +30,9 @@ namespace TitanControl.Models.Control.Handle
         public abstract IHandleProperties Properties { get; }
 
         public abstract ISaveable ToInstance();
+
+        IHandleProperties IHandleModel.Properties => (IHandleProperties)Properties;
+
 
         public T ToInstance<T>()
         {

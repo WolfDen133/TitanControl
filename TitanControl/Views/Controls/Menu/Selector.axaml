@@ -16,12 +16,12 @@
         <StackPanel Spacing="10">
             <StackPanel Background="{DynamicResource SystemRegionBrush}">
                 <controls:Selector>
-                    <controls:Selector.Values>
+                    <controls:Selector.Items>
                         <objectmodel:ObservableCollection x:TypeArguments="x:Object">
                             <x:String>Hello</x:String>
                             <x:String>World</x:String>
                         </objectmodel:ObservableCollection>
-                    </controls:Selector.Values>
+                    </controls:Selector.Items>
                 </controls:Selector>
             </StackPanel>
         </StackPanel>
@@ -84,7 +84,7 @@
                         
                             <ItemsControl 
                                 x:Name="PART_ItemsControl"
-                                ItemsSource="{TemplateBinding Values}">
+                                ItemsSource="{TemplateBinding Items}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel

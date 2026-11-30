@@ -1,0 +1,181 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:appearance="using:TitanControl.ViewModels.Page.Options.Property.Editor.Appearance"
+             xmlns:category="using:TitanControl.ViewModels.Page.Options.Category"
+             xmlns:components="using:TitanControl.Views.Pages.Options.Components"
+             xmlns:controls="using:TitanControl.Views.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:generic="using:TitanControl.ViewModels.Page.Options.Property.Editor"
+             xmlns:handle="using:TitanControl.ViewModels.Page.Options.Property.Editor.Handle"
+             xmlns:layout="using:TitanControl.Views.Controls.Layout"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:menu="using:TitanControl.Views.Controls.Menu"
+             xmlns:property="using:TitanControl.ViewModels.Page.Options.Property"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="TitanControl.Views.Pages.Components.CategoryViewer"
+             x:DataType="category:BaseCategoryModel">
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="generic:BooleanEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <StackPanel HorizontalAlignment="Right">
+                    <ToggleSwitch IsChecked="{Binding Value, Mode=TwoWay}"/>
+                </StackPanel>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:ColorEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <ColorPicker Color="{Binding Value, Mode=TwoWay}"/>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:EnumEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <ComboBox SelectedValue="{Binding Value, Mode=TwoWay}" ItemsSource="{Binding Options}" />
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:NumericEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <NumericUpDown 
+                    Value="{Binding Value, Mode=TwoWay}" 
+                    Minimum="{Binding Minimum}"
+                    Maximum="{Binding Maximum}"
+                    Increment="{Binding Increment}"
+                    InnerRightContent="{Binding Unit}"
+                    FormatString="0.##"/>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:RangeEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <Grid ColumnDefinitions="*, 75" ColumnSpacing="5">
+                    <Slider 
+                        Value="{Binding Value}" 
+                        Maximum="{Binding Maximum}" 
+                        Minimum="{Binding Minimum}"
+                        TickFrequency="{Binding Increment}"
+                        IsSnapToTickEnabled="{Binding IncrementSnap}" 
+                        MinWidth="200"/>
+                    <NumericUpDown
+                        Grid.Column="1"
+                        Value="{Binding Value, Mode=TwoWay}" 
+                        Minimum="{Binding Minimum}"
+                        Maximum="{Binding Maximum}"
+                        Increment="{Binding Increment}"
+                        InnerRightContent="{Binding Unit}"
+                        FormatString="0.##"/>
+                </Grid>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:SelectionEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <menu:Selector 
+                    ItemsSource="{Binding Options}" 
+                    SelectedItem="{Binding Value}"/>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="generic:TextEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}" Orientation="Horizontal">
+                <TextBox Text="{Binding Value}"/>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="appearance:HaloEditorModel">
+            <layout:Field 
+                Text="{Binding Name}" 
+                Description="{Binding Description}"
+                Orientation="Horizontal">
+                <layout:Field.BeforeContent>
+                    <ToggleSwitch IsChecked="{Binding ShowHalo}"/>
+                </layout:Field.BeforeContent>
+                <Grid ColumnDefinitions="3*, Auto, 250" ColumnSpacing="12">
+                    <menu:Selector VerticalAlignment="Center" Grid.Column="1" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" IsEnabled="{Binding CanSelectSource}"/>
+                    <ColorPicker HorizontalAlignment="Right" Grid.Column="2" Color="{Binding CustomColor}" IsEnabled="{Binding CanChangeValue}"/>
+                </Grid>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="appearance:LegendEditorModel">
+            <layout:Field 
+                Text="{Binding Name}" 
+                Description="{Binding Description}"
+                Orientation="Horizontal">
+                <layout:Field.BeforeContent>
+                    <ToggleSwitch IsChecked="{Binding ShowLegend}"/>
+                </layout:Field.BeforeContent>
+                <Grid ColumnDefinitions="3*, Auto, 250" ColumnSpacing="12">
+                    <menu:Selector VerticalAlignment="Center" Grid.Column="1" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" IsEnabled="{Binding CanSelectSource}"/>
+                    <TextBox 
+                        IsEnabled="{Binding CanChooseValue}"
+                        Text="{Binding LegendOverride}"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Stretch"
+                        FontSize="18"/>
+                </Grid>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="appearance:IconEditorModel">
+            <layout:Field 
+                Text="{Binding Name}" 
+                Description="{Binding Description}"
+                Orientation="Horizontal">
+                <layout:Field.BeforeContent>
+                    <ToggleSwitch IsChecked="{Binding ShowIcon}"/>
+                </layout:Field.BeforeContent>
+                <Grid ColumnDefinitions="3*, Auto, 250" ColumnSpacing="12">
+                    <menu:Selector VerticalAlignment="Center" Grid.Column="1" ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" IsEnabled="{Binding CanSelectSource}"/>
+                    <Grid Grid.Column="2" ColumnDefinitions="* Auto" HorizontalAlignment="Stretch">
+                        <TextBox VerticalAlignment="Center" Text="{Binding Path}"/>
+                        <controls:IconButton 
+                            IsEnabled="{Binding CanChangeValue}"
+                            Command="{Binding OpenFilePickerCommand}"
+                            Grid.Column="1">
+                            <controls:IconButton.Icon>
+                                <Svg Path="/Assets/Icons/folder.svg" CurrentColor="{DynamicResource ForegroundSecondary}"/>
+                            </controls:IconButton.Icon>
+                        </controls:IconButton>
+                    </Grid>
+                </Grid>
+            </layout:Field>
+        </DataTemplate>
+        <DataTemplate DataType="handle:HandleEditorModel">
+            <layout:Field Text="{Binding Name}" Description="{Binding Description}">
+                <components:HandleEditor DataContext="{Binding}"/>
+            </layout:Field>
+        </DataTemplate>
+        
+    </UserControl.DataTemplates>
+    <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Editors}" Padding="20">
+
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="12"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemContainerTheme>
+                <ControlTheme
+                    TargetType="ContentPresenter"
+                    x:DataType="property:PropertyEditorModel">
+
+                    <Setter Property="IsVisible"
+                            Value="{Binding IsVisible}"/>
+
+                </ControlTheme>
+            </ItemsControl.ItemContainerTheme>
+
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="property:PropertyEditorModel">
+
+                    <Border
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="0,0,0,12">
+
+                        <ContentControl IsEnabled="{Binding IsEnabled}" Content="{Binding}"/>
+
+                    </Border>
+
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+
+        </ItemsControl>
+    </ScrollViewer>
+</UserControl>

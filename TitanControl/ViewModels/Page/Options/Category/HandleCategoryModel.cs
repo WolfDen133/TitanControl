@@ -5,52 +5,64 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using TitanControl.Models.Control.Handle.Data;
+using TitanControl.Models.Control;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.ViewModel;
+using TitanControl.ViewModels.Page.Options.Property.Attribute;
+using TitanControl.ViewModels.Page.Options.Property.Control;
+using TitanControl.ViewModels.Page.Options.Property.Editor.Handle;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.WebAPI.Data.Model;
 
 namespace TitanControl.ViewModels.Page.Options.Category
 {
-    public partial class HandleCategoryModel : BaseViewModel, IOptionCategory
+    public class HandleCategoryModel : BaseCategoryModel
     {
-        public OptionCategories Category => OptionCategories.Handle;
-        public string Name => "Handle Assignment";
-        public string Description => "Configure the handle assignment of this control.";
+        public override OptionCategories Category => OptionCategories.Handle;
+        public override string Name => "Handle Assignment";
+        public override string Description => "Configure the handle assignment of this control.";
 
-        [ObservableProperty]
-        private bool isSelected = false;
+        public HandleCategoryModel(ControlPropertyModel editing) : base(editing)
+        { }
 
-        [ObservableProperty]
-        private IHandleControl control = null!;
-
-        public ObservableCollection<FaderRole> Roles => [with(Enum.GetValues<FaderRole>())];
-        public ObservableCollection<HandleKeyProfile> Profiles => [with(Enum.GetValues<HandleKeyProfile>())];
-
-        public async Task OnOpen(IHandleControl selectedControl)
-        {
-            Control = selectedControl;
-            OnPropertyChanged(nameof(Handle));
-            OnPropertyChanged(nameof(HandleKeyProfile));
-            OnPropertyChanged(nameof(FaderRole));
-        }
-
-        public Handle Handle 
+        [Property(
+            "Assigned Handle",
+            Description = "The currently assigned handle to this control.",
+            CustomEditor = typeof(HandleEditorModel),
+            Order = 0)]
+        public Handle? Handle 
         { 
-            get => Control.HandleInformation ?? throw new InvalidOperationException("Handle information is not available."); 
-            set => Control.HandleInformation = value; 
+            get => Editing.HandleInformation; 
+            set => Editing.HandleInformation = value; 
         }
 
+        [Property(
+            "Button Key Profile",
+            Description = "The function that the button triggers the handle with.",
+            EnabledProperty = nameof(KeyProfileEnabled),
+            Order = 10)]
         public HandleKeyProfile HandleKeyProfile
         {
-            get => Control.KeyProfile;
-            set => Control.KeyProfile = value;
+            get => Editing.KeyProfile;
+            set => Editing.KeyProfile = value;
         }
 
+        [Property(
+            "Fader role",
+            Description = "The function that the fader triggers the handle with.",
+            ControlTypes = [ControlId.Fader],
+            Order = 10)]
         public FaderRole FaderRole
         {
-            get => Control.Model.Properties.Get("faderRole", FaderRole.Playback);
-            set => Control.Model.Properties.Set("faderRole", value, "Role");
+            get => ((FaderPropertyModel)Editing).Role;
+            set => ((FaderPropertyModel)Editing).Role = value;
         }
+
+        public bool KeyProfileEnabled => Editing is ButtonPropertyModel || 
+            (Editing is FaderPropertyModel faderProps && 
+             faderProps.ButtonEnabled);
+
+        public ObservableCollection<FaderRole> Roles { get; } = [with(Enum.GetValues<FaderRole>())];
+        public ObservableCollection<HandleKeyProfile> Profiles { get; } = [with(Enum.GetValues<HandleKeyProfile>())];
     }
 }

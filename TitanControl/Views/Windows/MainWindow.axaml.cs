@@ -86,13 +86,13 @@ public partial class MainWindow : Window
         if (Design.IsDesignMode || !Model.EditMode)
             return;
 
-        DoResize();
+        DoResize(e.NewSize.Width);
     }
 
     public async Task InitializationCompleted()
     {
         Dispatcher.Post(ScanPages, DispatcherPriority.Loaded);
-        Dispatcher.Post(DoResize, DispatcherPriority.Render);
+        Dispatcher.Post(() => DoResize(Bounds.Width), DispatcherPriority.Render);
 
         // Cheeky but feels smoother
         await Task.Delay(200);
@@ -146,9 +146,9 @@ public partial class MainWindow : Window
         PART_Content.IsHitTestVisible = !isVisible;
     }
 
-    private void DoResize()
+    private void DoResize(double width)
     {
-        double height = PART_Toolbar.CalculateHeight(e.NewSize.Width);
+        double height = PART_Toolbar.CalculateHeight(width);
 
         SetToolbarHeightImmediately(height);
         PART_Toolbar.DoResize(height);

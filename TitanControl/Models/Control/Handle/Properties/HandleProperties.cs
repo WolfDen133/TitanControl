@@ -1,4 +1,5 @@
-﻿using ExCSS;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using ExCSS;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -64,10 +65,16 @@ namespace TitanControl.Models.Control.Handle.Properties
             get => Get<bool>("showStatus", true);
         }
 
-        public bool IsLocked
+        public bool InteractionLocked
         {
-            set => Set("isLocked", value, nameof(IsLocked));
-            get => Get<bool>("isLocked", false);
+            set => Set("interactionLocked", value, nameof(InteractionLocked));
+            get => Get<bool>("interactionLocked", false);
+        }
+
+        public bool WorkspaceLocked
+        {
+            set => Set("workspaceLocked", value, nameof(WorkspaceLocked));
+            get => Get<bool>("workspaceLocked", false);
         }
 
         public void Set<T>(string key, T value, string? propertyName = null)

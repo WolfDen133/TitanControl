@@ -13,7 +13,7 @@ namespace TitanControl.Models.Control.Handle
         [JsonIgnore]
         public ButtonProperties ButtonProperties { get; } = new();
 
-        public override IHandleProperties Properties => ButtonProperties;
+        public override IHandleProperties Properties => (IHandleProperties)ButtonProperties;
 
         public override HandleButtonModel ToInstance()
         {

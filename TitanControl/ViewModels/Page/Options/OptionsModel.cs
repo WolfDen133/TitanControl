@@ -1,41 +1,44 @@
-﻿using System;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Events;
-using TitanControl.ViewModels.Workspace.Controls.Handle;
+using TitanControl.Models.Control.Handle.Properties;
+using TitanControl.Services.Dialog;
 using TitanControl.ViewModels.Page.Options.Category;
-using CommunityToolkit.Mvvm.Input;
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
+using TitanControl.ViewModels.Page.Options.Property;
+using TitanControl.ViewModels.Page.Options.Property.Control;
 using TitanControl.ViewModels.Workspace;
 using TitanControl.ViewModels.Workspace.Controls;
-using TitanControl.Services.Dialog;
+using TitanControl.ViewModels.Workspace.Controls.Handle;
+using TitanControl.WebAPI.Data;
 
 namespace TitanControl.ViewModels.Page.Options
 {
     public partial class OptionsModel : BasePageModel, IDialog
     {
         private const string LoggingCategory = "Options ViewModel";
-
         public override PageId Id => PageId.Options;
 
-        private ObservableCollection<IWorkspaceControl> _selectedControls = new();
+        private readonly PropertyEditorFactory _factory = new();
 
         private WorkspaceViewModel _workspace;
-
-        private IHandleControl? _selectedControl;
-        private IOptionCategory _selectedCategory = null!;
-        private OptionCategories _category;
+        private HandleControlModel? _selectedControl;
+        private BaseCategoryModel? _selectedCategory;
+        private ControlPropertyModel? _editing;
+        
 
         public OptionsModel(WorkspaceViewModel workspace)
         {
             _workspace = workspace;
         }
 
-        public IOptionCategory SelectedCategory
+        public BaseCategoryModel? SelectedCategory
         {
             get => _selectedCategory;
             set
@@ -45,17 +48,7 @@ namespace TitanControl.ViewModels.Page.Options
             }
         }
 
-        public ObservableCollection<IWorkspaceControl> SelectedControls
-        {
-            get => _selectedControls;
-            set
-            {
-                if (SetProperty(ref _selectedControls, value))
-                    OnPropertyChanged(nameof(SelectedControls));
-            }
-        }
-
-        public IHandleControl? SelectedControl
+        public HandleControlModel? SelectedControl
         {
             get => _selectedControl;
             set
@@ -65,72 +58,81 @@ namespace TitanControl.ViewModels.Page.Options
             }
         }
 
-        public OptionCategories Category
-        {
-            get => _category;
-            set
-            {
-                if (SetProperty(ref _category, value))
-                    OnPropertyChanged(nameof(Category));
-            }
-        }
-
-        public ObservableCollection<IOptionCategory> Categories { get; set; }
+        public ObservableCollection<BaseCategoryModel> Categories { get; set; } = [];
 
         public event EventHandler<DialogClosedEventArgs>? DialogClosed;
 
-        public override Task InitializeAsync()
-        {
-            Categories = 
-            [
-                new HandleCategoryModel(),
-                new AppearanceCategoryModel(),
-                new InteractionCategoryModel(),
-                new WorkspaceCategoryModel()
-            ];
-
-            ShowCategory(OptionCategories.Handle);
-
-            return base.InitializeAsync();
-        }
-
         public override async Task OnOpenAsync()
         {
-            SelectedControl = (IHandleControl)_workspace.SelectedControls.FirstOrDefault()!;
-            SelectedControls = _workspace.SelectedControls;
+            SelectedControl = (HandleControlModel)_workspace.SelectedControls.FirstOrDefault()!;
 
-            OnPropertyChanged(nameof(Category));
+            ConstructProperties(SelectedControl);
 
             await base.OnOpenAsync();
         }
 
-        protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+        public override async Task OnCloseAsync()
         {
-            base.OnPropertyChanged(e);
+            await base.OnCloseAsync();
+            SelectedControl = null;
 
-            if (e.PropertyName != nameof(Category))
-                return;
-
-            var category = Categories.FirstOrDefault(c => c.Category == Category) ?? throw new InvalidOperationException($"No category found for {Category}");
-
-            foreach (var cat in Categories)
-                cat.IsSelected = cat == category;
-
-            category.OnOpen(SelectedControl!);
-           
-            SelectedCategory = category;
+            Clear();
         }
 
+        public void ConstructProperties(HandleControlModel control)
+        {
+            var previousCategory = SelectedCategory?.GetType(); 
+
+            Clear();
+
+            _editing = control switch
+            {
+                HandleButtonModel button =>
+                    new ButtonPropertyModel(button),
+
+                HandleFaderModel fader =>
+                    new FaderPropertyModel(fader),
+
+                _ => throw new NotSupportedException(
+                    "Unsupported control properties.")
+            };
+
+            Categories.Add(new HandleCategoryModel(_editing));
+            Categories.Add(new AppearanceCategoryModel(_editing));
+            Categories.Add(new InteractionCategoryModel(_editing));
+            Categories.Add(new WorkspaceCategoryModel(_editing));
+
+            foreach (var category in Categories)
+                category.BuildEditors(_factory);
+
+            SelectedCategory = Categories.FirstOrDefault(
+                c => c.GetType() == previousCategory)
+                ?? Categories.FirstOrDefault();
+        }
+
+        public void Clear()
+        {
+            SelectedCategory = null;
+
+            foreach (var category in Categories)
+                category.Dispose();
+
+            Categories.Clear();
+
+            _editing?.Dispose();
+            _editing = null;
+        }
 
         [RelayCommand]
-        public void ShowCategory(OptionCategories category)
+        public async Task ShowCategory(OptionCategories category)
         {
-            Category = category;
+            SelectedCategory = Categories.FirstOrDefault(c => c.Category == category);
         }
+        
 
         public override ValueTask DisposeAsync()
         {
-            _selectedControls.Clear();
+            Clear();
 
             return ValueTask.CompletedTask;
         }

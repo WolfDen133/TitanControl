@@ -41,7 +41,6 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
                 nameof(Properties.IconOverride) => nameof(Icon),
                 _ => null
             });
-
         }
 
         public HandleModel Model { get; }
