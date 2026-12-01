@@ -10,11 +10,17 @@ using TitanControl.ViewModels.Page.Options.Property.Control;
 
 namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 {
-    public sealed class HaloEditorModel(PropertyEditorContext context)
-        : PropertyEditorModel(context)
+    public sealed class HaloEditorModel : PropertyEditorModel
     {
         private ControlPropertyModel Editing =>
             Context.GetValue<ControlPropertyModel>();
+
+        private Color _halo;
+
+        public HaloEditorModel(PropertyEditorContext context) : base(context)
+        {
+            _halo = Color.Parse(context.Editing.Control.Halo ?? "#00555555");
+        }
 
         public bool ShowHalo
         {
@@ -25,13 +31,17 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
         public AppearanceType Source
         {
             get => Editing.HaloOverride != null ? AppearanceType.Custom : AppearanceType.Inherit;
-            set => Editing.HaloOverride = value == AppearanceType.Custom ? string.Empty : null;
+            set => Editing.HaloOverride = value == AppearanceType.Custom ? _halo.ToString() : null;
         }
 
         public Color CustomColor
         {
-            get => Color.TryParse(Editing.HaloOverride, out var color) ? color : Colors.DarkSlateGray;
-            set => Editing.HaloOverride = value.ToString();
+            get => _halo;
+            set
+            {
+                _halo = value;
+                Editing.HaloOverride = _halo.ToString();
+            }
         }
 
         public bool CanSelectSource =>

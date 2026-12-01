@@ -29,7 +29,7 @@ namespace TitanControl.WebAPI.Data.Model
         /// <summary>
         /// Gets or sets the legend of the item linked to this handle.
         /// </summary>
-        public string Legend { get; set; } = string.Empty;
+        public string? Legend { get; set; }
 
         /// <summary>
         /// Gets or sets the notes related to this handle.
@@ -45,12 +45,12 @@ namespace TitanControl.WebAPI.Data.Model
         /// Please take note that CSS colours are in the form #RRGGBBAA and so the halo string
         /// will require converting when used with CSS.
         /// </remarks>
-        public string Halo { get; set; } = string.Empty;
+        public string? Halo { get; set; }
 
         /// <summary>
         /// Gets the icon for this handle.
         /// </summary>
-        public string Icon { get; set; } = string.Empty;
+        public string? Icon { get; set; }
 
         /// <summary>
         /// Gets whether this handle has been selected.

@@ -7,11 +7,17 @@ using TitanControl.ViewModels.Page.Options.Property.Control;
 
 namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 {
-    public sealed class LegendEditorModel(PropertyEditorContext context)
-        : PropertyEditorModel(context)
+    public sealed class LegendEditorModel : PropertyEditorModel
     {
         private ControlPropertyModel Editing =>
             Context.GetValue<ControlPropertyModel>();
+
+        private string _legend;
+
+        public LegendEditorModel(PropertyEditorContext context) : base(context)
+        {
+            _legend = Editing.Control.Legend;
+        }
 
         public bool ShowLegend
         {
@@ -21,14 +27,22 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 
         public AppearanceType Source
         {
-            get => LegendOverride == null ? AppearanceType.Inherit : AppearanceType.Custom;
-            set => LegendOverride = (value == AppearanceType.Custom ? string.Empty : null);
+            get => Editing.LegendOverride == null ? AppearanceType.Inherit : AppearanceType.Custom;
+            set => Editing.LegendOverride = (value == AppearanceType.Custom ? _legend : null);
         }
 
-        public string? LegendOverride
+        public string LegendOverride
         {
-            get => Editing.LegendOverride;
-            set => Editing.LegendOverride = value;
+            get => _legend;
+            set
+            {
+                if (value == null || 
+                    value == _legend)
+                    return;
+
+                _legend = value;
+                Editing.LegendOverride = _legend;
+            }
         }
 
         public bool CanSelectSource =>

@@ -6,11 +6,17 @@ using TitanControl.ViewModels.Page.Options.Property.Control;
 
 namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 {
-    public sealed partial class IconEditorModel(PropertyEditorContext context) 
-        : PropertyEditorModel(context)
+    public sealed partial class IconEditorModel : PropertyEditorModel
     {
         private ControlPropertyModel Editing =>
             Context.GetValue<ControlPropertyModel>();
+
+        private string _icon;
+
+        public IconEditorModel(PropertyEditorContext context) : base(context)
+        {
+            _icon = Editing.Control.Icon ?? string.Empty;
+        }
 
         public bool ShowIcon
         {
@@ -26,8 +32,14 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 
         public string? Path
         {
-            get => Editing.IconOverride;
-            set => Editing.IconOverride = value;
+            get => _icon;
+            set
+            {
+                if (value == null)
+                    return;
+                _icon = value;
+                Editing.IconOverride = _icon;
+            }
         }
 
         public bool CanSelectSource =>

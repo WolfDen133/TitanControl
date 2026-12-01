@@ -38,6 +38,7 @@
                 KeyProfile="{Binding KeyProfile}"
                 IsSelected="{Binding IsSelected}"
                 IsMoving="{Binding IsMoving}"
+                IsInteractable="{Binding !Properties.InteractionLocked}"
                 UserNumber="{Binding UserNumber}"
                 PressCommand="{Binding PressCommand}"
                 ReleaseCommand="{Binding ReleaseCommand}"

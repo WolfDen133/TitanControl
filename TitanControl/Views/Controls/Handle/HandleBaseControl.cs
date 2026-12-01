@@ -20,6 +20,10 @@ namespace TitanControl.Views.Controls.Handle
     [PseudoClasses(":selected", ":moving")]
     public abstract class HandleBaseControl : ContentControl, ISelectable
     {
+        private bool _hasImage;
+        private bool _hasLegend;
+        private bool _hasHalo;
+
         public static readonly StyledProperty<int> UserNumberProperty =
             AvaloniaProperty.Register<HandleBaseControl, int>(nameof(UserNumber), -1);
 
@@ -31,9 +35,6 @@ namespace TitanControl.Views.Controls.Handle
 
         public static readonly StyledProperty<Bitmap?> ImageProperty =
             AvaloniaProperty.Register<HandleBaseControl, Bitmap?>(nameof(Image));
-
-        public static readonly StyledProperty<bool> HasImageProperty =
-            AvaloniaProperty.Register<HandleBaseControl, bool>(nameof(HasImage), false);
 
         public static readonly StyledProperty<string> HaloProperty =
              AvaloniaProperty.Register<HandleBaseControl, string>(nameof(Halo), "#555555");
@@ -53,38 +54,12 @@ namespace TitanControl.Views.Controls.Handle
         public static readonly StyledProperty<bool?> IsEnabledOverrideProperty =
             AvaloniaProperty.Register<HandleBaseControl, bool?>(nameof(IsEnabledOverride));
 
-        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-        {
-            base.OnPropertyChanged(change);
-
-
-            if (change.Property == EditMode.IsEnabledProperty)
-            {
-                IsEnabled = IsEnabledOverride ?? !EditMode.GetIsEnabled(this);
-                return;
-            }
-
-            if (change.Property == IsSelectedProperty)
-            {
-                PseudoClasses.Set(":selected", (bool)change.NewValue!);
-                return;
-            }
-
-            if (change.Property == IsMovingProperty)
-            {
-                PseudoClasses.Set(":moving", (bool)change.NewValue!);
-                return;
-            }
-
-            if (change.Property == IconProperty)
-            {
-                HasImage = change.NewValue != null;
-                if (HasImage)
-                    _ = LoadImage();
-                else
-                    Image = null;
-            }
-        }
+        public static readonly DirectProperty<HandleBaseControl, bool> HasImageProperty =
+            AvaloniaProperty.RegisterDirect<HandleBaseControl, bool>(nameof(HasImage), i => i.HasImage);
+        public static readonly DirectProperty<HandleBaseControl, bool> HasLegendProperty =
+          AvaloniaProperty.RegisterDirect<HandleBaseControl, bool>(nameof(HasLegend), i => i.HasLegend);
+        public static readonly DirectProperty<HandleBaseControl, bool> HasHaloProperty =
+          AvaloniaProperty.RegisterDirect<HandleBaseControl, bool>(nameof(HasHalo), i => i.HasHalo);
 
 
         public int UserNumber
@@ -111,16 +86,27 @@ namespace TitanControl.Views.Controls.Handle
             set => SetValue(ImageProperty, value);
         }
 
-        public bool HasImage
-        {
-            get => GetValue(HasImageProperty);
-            set => SetValue(HasImageProperty, value);
-        }
-
         public string Halo
         {
             get => GetValue(HaloProperty);
             set => SetValue(HaloProperty, value);
+        }
+        public bool HasImage
+        {
+            get => _hasImage;
+            set => SetAndRaise(HasImageProperty, ref _hasImage, value);
+        }
+
+        public bool HasHalo
+        {
+            get => _hasHalo;
+            set => SetAndRaise(HasHaloProperty, ref _hasHalo, value);
+        }
+        
+        public bool HasLegend
+        {
+            get => _hasLegend;
+            set => SetAndRaise(HasLegendProperty, ref _hasLegend, value);
         }
 
         public HandleKeyProfile KeyProfile
@@ -156,6 +142,48 @@ namespace TitanControl.Views.Controls.Handle
         private async Task LoadImage()
         {
             Image = await ImageHelper.LoadImageAsync(Icon!);
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+
+
+            if (change.Property == EditMode.IsEnabledProperty)
+            {
+                IsEnabled = IsEnabledOverride ?? !EditMode.GetIsEnabled(this);
+                return;
+            }
+
+            if (change.Property == IsSelectedProperty)
+            {
+                PseudoClasses.Set(":selected", (bool)change.NewValue!);
+                return;
+            }
+
+            if (change.Property == IsMovingProperty)
+            {
+                PseudoClasses.Set(":moving", (bool)change.NewValue!);
+                return;
+            }
+
+            if (change.Property == IconProperty)
+            {
+                HasImage = change.NewValue != null;
+                if (HasImage)
+                    _ = LoadImage();
+                else
+                    Image = null;
+            }
+
+            if (change.Property == LegendProperty)
+            {
+                HasLegend = change.NewValue != null;
+            }
+
+            if (change.Property == HaloProperty)
+                HasHalo = change.NewValue != null;
+
         }
     }
 }

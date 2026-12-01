@@ -36,9 +36,9 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         {
             OnPropertyChanged(e.PropertyName switch
             {
-                nameof(Properties.HaloOverride) => nameof(Halo),
-                nameof(Properties.LegendOverride) => nameof(Legend),
-                nameof(Properties.IconOverride) => nameof(Icon),
+                nameof(Properties.HaloOverride) or nameof(Properties.ShowHalo) => nameof(Halo),
+                nameof(Properties.LegendOverride) or nameof(Properties.ShowLegend) => nameof(Legend),
+                nameof(Properties.IconOverride) or nameof(Properties.ShowIcon) => nameof(Icon),
                 _ => null
             });
         }
@@ -121,9 +121,24 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public int? TitanId => HandleInformation?.TitanId;
         public string? UserNumber => HandleInformation?.UserNumber;
-        public string Halo => Properties.HaloOverride ?? HandleInformation?.Halo ?? "#555555";
-        public string Legend => Properties.LegendOverride ?? HandleInformation?.Legend ?? $"Handle {ControlId}";
-        public string? Icon => Properties.IconOverride ?? HandleInformation?.Icon;
+        public string? Halo => 
+            Properties.ShowHalo 
+            ? Properties.HaloOverride 
+                ?? HandleInformation?.Halo 
+                ?? "#555555"
+            : null;
+
+        public string? Legend => 
+            Properties.ShowLegend 
+            ? Properties.LegendOverride 
+                ?? HandleInformation?.Legend 
+                ?? $"Handle {ControlId}"
+            : null;
+
+        public string? Icon => 
+            Properties.ShowIcon 
+            ? Properties.IconOverride ?? HandleInformation?.Icon
+            : null;
 
         public ICommandMap? CommandMap { get; set; }
 

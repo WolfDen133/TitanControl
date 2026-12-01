@@ -20,8 +20,8 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         int? TitanId { get; }
         HandleType HandleType { get; }
         string? UserNumber { get; }
-        string Legend { get; }
-        string Halo { get; }
+        string? Legend { get; }
+        string? Halo { get; }
         string? Icon { get; }
         HandleProperties Properties { get; }
         HandleKeyProfile KeyProfile { get; set; }

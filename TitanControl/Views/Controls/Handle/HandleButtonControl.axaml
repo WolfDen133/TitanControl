@@ -33,7 +33,13 @@
                         BorderBrush="{TemplateBinding Halo, 
                             Converter={StaticResource HaloStringToBrushConverter},
                             ConverterParameter=0.7}"
+                        IsVisible="{TemplateBinding HasHalo}"
                         BorderThickness="1"/>
+                    <Border
+                        x:Name="SelectionBorder"
+                        Background="{DynamicResource ForegroundSecondaryBrush}"
+                        Opacity="0"
+                        IsHitTestVisible="False"/>
 
                     <Grid RowDefinitions="Auto,*">
                        
@@ -85,6 +91,7 @@
                                 Stretch="Uniform"/>
 
                             <TextBlock
+                                IsVisible="{TemplateBinding HasLegend}"
                                 Text="{TemplateBinding Legend}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
@@ -106,20 +113,16 @@
         </Setter>
         
         <Style Selector="^:selected">
-            <Setter Property="Background" Value="{DynamicResource ForegroundSecondaryBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}"/>
-            
-            <Style Selector="^ Border#ControlBorder">
-                <Setter Property="BorderBrush"
-                    Value="{DynamicResource BorderFocusBrush}"/>
+            <Style Selector="^ Border#SelectionBorder">
+                <Setter Property="Opacity" Value="1"/>
             </Style>
 
             <Style Selector="^ Border#UserNumber">
-                <Setter Property="Background" Value="{DynamicResource ForegroundDisabledBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource ForegroundSecondaryBrush}"/>
             </Style>
 
-            <Style Selector="^ TextBlock#KeyProfile">
-                <Setter Property="Foreground" Value="{DynamicResource BackgroundLLBrush}"/>
+            <Style Selector="^ TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource BackgroundLBrush}"/>
             </Style>
 
         </Style>
