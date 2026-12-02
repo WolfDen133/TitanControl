@@ -4,10 +4,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
-using TitanControl.Services.Handle.Command.Map;
+using TitanControl.Services.Command.Map;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 
-namespace TitanControl.Services.Handle.Command
+namespace TitanControl.Services.Command
 {
     public interface ICommandService : IService
     {

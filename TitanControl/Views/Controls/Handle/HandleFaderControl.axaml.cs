@@ -98,21 +98,10 @@ namespace TitanControl.Views.Controls.Handle
             set => SetValue(CurveProperty, value);
         }
 
-        public ICommand? ButtonPressCommand
+        public double Sensitivity
         {
-            get => GetValue(ButtonPressCommandProperty);
-            set => SetValue(ButtonPressCommandProperty, value);
-        }
-
-        public ICommand? ButtonReleaseCommand
-        {
-            get => GetValue(ButtonReleaseCommandProperty);
-            set => SetValue(ButtonReleaseCommandProperty, value);
-        }
-        public ICommand? FaderMovedCommand
-        {
-            get => GetValue(FaderMovedCommandProperty);
-            set => SetValue(FaderMovedCommandProperty, value);
+            get => GetValue(SensitivityProperty);
+            set => SetValue(SensitivityProperty, value);
         }
 
         public double Value
@@ -120,13 +109,6 @@ namespace TitanControl.Views.Controls.Handle
             get => GetValue(ValueProperty);
             set => SetValue(ValueProperty, value);
         }
-
-        public double Sensitivity
-        {
-            get => GetValue(SensitivityProperty);
-            set => SetValue(SensitivityProperty, value);
-        }
-
 
         public bool ButtonEnabled
         {
@@ -144,6 +126,23 @@ namespace TitanControl.Views.Controls.Handle
         { 
             get => GetValue(CellYSpanProperty); 
             set => SetValue(CellYSpanProperty, value); 
+        }
+
+        public ICommand? ButtonPressCommand
+        {
+            get => GetValue(ButtonPressCommandProperty);
+            set => SetValue(ButtonPressCommandProperty, value);
+        }
+
+        public ICommand? ButtonReleaseCommand
+        {
+            get => GetValue(ButtonReleaseCommandProperty);
+            set => SetValue(ButtonReleaseCommandProperty, value);
+        }
+        public ICommand? FaderMovedCommand
+        {
+            get => GetValue(FaderMovedCommandProperty);
+            set => SetValue(FaderMovedCommandProperty, value);
         }
 
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

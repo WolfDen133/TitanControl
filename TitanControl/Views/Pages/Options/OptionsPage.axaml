@@ -14,38 +14,38 @@
              x:DataType="options:OptionsModel"
              x:Name="OptionsPageRoot">
     <UserControl.DataTemplates>
-        <DataTemplate DataType="handle:HandleFaderModel">
+                <DataTemplate DataType="handle:HandleFaderModel">
             <handlec:HandleFaderControl
-                IsSelected="False"
-                IsMoving="False"
-                IsInteractable="True"
                 IsEnabledOverride="True"
-                CellHeight="48"
-                Legend="{Binding Legend}"
-                Halo="{Binding Halo}"
+
                 UserNumber="{Binding UserNumber}"
+                Legend="{Binding Legend}"
                 Icon="{Binding Icon}"
-                Mode="{Binding Properties.Interaction}"
+                Halo="{Binding Halo}"
                 KeyProfile="{Binding Properties.KeyProfile}"
-                ButtonEnabled="{Binding Properties.ButtonEnabled}"
-                Sensitivity="{Binding Properties.Sensitivity}"
+                EditState="None"
+                IsInteractable="True"
+
+                Mode="{Binding Properties.Interaction}"
                 Curve="{Binding Properties.Curve}"
-                Classes="drop-l"
-                />
+                Sensitivity="{Binding Properties.Sensitivity}"
+                Value="{Binding Value, Mode=TwoWay}"
+                ButtonEnabled="{Binding Properties.ButtonEnabled}"
+
+                CellHeight="48"
+                CellYSpan="{Binding Location.Height}"/>
         </DataTemplate>
         <DataTemplate DataType="handle:HandleButtonModel">
             <handlec:HandleButtonControl
-                Halo="{Binding Halo}"
+                IsEnabledOverride="True"
+
+                UserNumber="{Binding UserNumber}"
                 Legend="{Binding Legend}"
                 Icon="{Binding Icon}"
-                KeyProfile="{Binding KeyProfile}"
-                IsSelected="False"
-                IsMoving="False"
-                UserNumber="{Binding UserNumber}"
-                PressCommand="{Binding PressCommand}"
-                ReleaseCommand="{Binding ReleaseCommand}"
-                IsEnabled="True"
-                Classes="drop-l"/>
+                Halo="{Binding Halo}"
+                KeyProfile="{Binding Properties.KeyProfile}"
+                EditState="None"
+                IsInteractable="True"/>
         </DataTemplate>
     </UserControl.DataTemplates>
     <Border Background="{DynamicResource BackgroundDBrush}">

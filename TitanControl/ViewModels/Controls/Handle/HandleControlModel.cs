@@ -9,9 +9,10 @@ using TitanControl.Models;
 using TitanControl.Models.Control;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Handle.Properties;
-using TitanControl.Services.Handle.Command.Action;
-using TitanControl.Services.Handle.Command.Map;
+using TitanControl.Services.Command.Action;
+using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
+using TitanControl.ViewModels.Controls.Handle;
 using TitanControl.Views.Controls.Toolbar.Button;
 using TitanControl.WebAPI.Data;
 using HandleInformation = TitanControl.WebAPI.Data.Model.Handle;
@@ -21,8 +22,8 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
     public abstract class HandleControlModel
     : ObservableObject, IHandleControl, ISaveable
     {
-        private bool _isSelected;
-        private bool _isMoving;
+        private ControlEditState _editState;
+
         private HandleInformation? _handleInformation;
 
         protected HandleControlModel(
@@ -51,16 +52,26 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public HandleProperties Properties => (HandleProperties)Model.Properties;
 
-        public bool IsSelected
+        public ControlEditState EditState
         {
-            get => _isSelected;
-            set => SetProperty(ref _isSelected, value);
+            get => _editState;
+            set
+            {
+                SetProperty(ref _editState, value, nameof(EditState));
+                OnPropertyChanged(nameof(IsSelected));
+            }
         }
 
-        public bool IsMoving
+        public bool IsSelected
         {
-            get => _isMoving;
-            set => SetProperty(ref _isMoving, value);
+            get => EditState.HasFlag(ControlEditState.Selected);
+            set
+            {
+                if (value)
+                    EditState |= ControlEditState.Selected;
+                else
+                    EditState &= ~ControlEditState.Selected;
+            }
         }
 
         public Rectangle Location

@@ -17,6 +17,7 @@ using TitanControl.Converters;
 using TitanControl.Events.Workspace;
 using TitanControl.Helper;
 using TitanControl.Logging;
+using TitanControl.ViewModels.Controls.Handle;
 using TitanControl.ViewModels.Workspace;
 using TitanControl.ViewModels.Workspace.Controls;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
@@ -225,9 +226,7 @@ public partial class ControlGrid : UserControl
             foreach (var control in Controls)
             {
                 if (!control.IsSelected)
-                    control.IsMoving = true;
-
-                Log.Debug($"Control {control.ControlId} IsMoving: {control.IsMoving}");
+                    control.EditState = ControlEditState.OthersMoving;
             }
 
             return;
@@ -236,7 +235,7 @@ public partial class ControlGrid : UserControl
         PseudoClasses.Set(":selecting", false);
 
         foreach (var control in Controls)
-            control.IsMoving = false;
+            control.EditState &= ~ControlEditState.OthersMoving;
     }
 
     private void UpdateSelectionEnabled()

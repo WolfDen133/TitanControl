@@ -5,10 +5,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
-using TitanControl.Services.Handle.Command.Map;
+using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
-namespace TitanControl.Services.Handle.Command
+namespace TitanControl.Services.Command
 {
     public class CommandService : ICommandService
     {

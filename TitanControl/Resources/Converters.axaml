@@ -17,6 +17,8 @@
     <session:SessionsMatchConverter Inverted="True" x:Key="InvertedSessionsMatchConverter"/>
 
     <converters:EnumMatchConverter x:Key="EnumMatchConverter"/>
+    <converters:EnumMatchConverter Inverted="True" x:Key="InvertedEnumMatchConverter"/>
+
 
     <converters:ObjectIsNullConverter x:Key="ObjectIsNullConverter"/>
     <converters:ObjectIsNullConverter Inverted="True" x:Key="InvertedObjectIsNullConverter"/>

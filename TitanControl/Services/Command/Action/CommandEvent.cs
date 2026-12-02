@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace TitanControl.Services.Handle.Command.Action
+namespace TitanControl.Services.Command.Action
 {
     public enum CommandEvent
     {

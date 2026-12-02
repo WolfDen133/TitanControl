@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Models.Control;
+using TitanControl.ViewModels.Controls.Handle;
 
 namespace TitanControl.ViewModels.Workspace.Controls
 {
@@ -14,7 +15,7 @@ namespace TitanControl.ViewModels.Workspace.Controls
         ControlId ControlId { get; }
         Rectangle Location { get; set; }
 
-        bool IsMoving { get; set; }
+        ControlEditState EditState { get; set; }
 
         IWorkspaceControl Copy();
     }

@@ -10,6 +10,7 @@ using System.IO;
 using System.Threading.Tasks;
 using TitanControl.Helpers;
 using TitanControl.Logging;
+using TitanControl.ViewModels.Controls.Handle;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.Views.Controls.Layout.Grid;
 using TitanControl.Views.State;
@@ -18,14 +19,14 @@ using TitanControl.WebAPI.Data;
 namespace TitanControl.Views.Controls.Handle
 {
     [PseudoClasses(":selected", ":moving")]
-    public abstract class HandleBaseControl : ContentControl, ISelectable
+    public abstract class HandleBaseControl : ContentControl
     {
         private bool _hasImage;
         private bool _hasLegend;
         private bool _hasHalo;
 
-        public static readonly StyledProperty<int> UserNumberProperty =
-            AvaloniaProperty.Register<HandleBaseControl, int>(nameof(UserNumber), -1);
+        public static readonly StyledProperty<int?> UserNumberProperty =
+            AvaloniaProperty.Register<HandleBaseControl, int?>(nameof(UserNumber));
 
         public static readonly StyledProperty<string?> LegendProperty =
             AvaloniaProperty.Register<HandleBaseControl, string?>(nameof(Legend), "HandleLegend");
@@ -37,16 +38,16 @@ namespace TitanControl.Views.Controls.Handle
             AvaloniaProperty.Register<HandleBaseControl, Bitmap?>(nameof(Image));
 
         public static readonly StyledProperty<string> HaloProperty =
-             AvaloniaProperty.Register<HandleBaseControl, string>(nameof(Halo), "#555555");
+             AvaloniaProperty.Register<HandleBaseControl, string>(nameof(Halo));
 
         public static readonly StyledProperty<HandleKeyProfile> KeyProfileProperty =
             AvaloniaProperty.Register<HandleBaseControl, HandleKeyProfile>(nameof(KeyProfile));
 
-        public static readonly StyledProperty<bool> IsSelectedProperty =
-            AvaloniaProperty.Register<HandleBaseControl, bool>(nameof(IsSelected));
+        public static readonly StyledProperty<HandleType> HandleTypeProperty =
+            AvaloniaProperty.Register<HandleBaseControl, HandleType>(nameof(HandleType), HandleType.None);
 
-        public static readonly StyledProperty<bool> IsMovingProperty =
-            AvaloniaProperty.Register<HandleBaseControl, bool>(nameof(IsMoving));
+        public static readonly StyledProperty<ControlEditState> EditStateProperty =
+            AvaloniaProperty.Register<HandleBaseControl, ControlEditState>(nameof(EditState), ControlEditState.None);
 
         public static readonly StyledProperty<bool> IsInteractableProperty =
             AvaloniaProperty.Register<HandleBaseControl, bool>(nameof(IsInteractable), true);
@@ -62,7 +63,7 @@ namespace TitanControl.Views.Controls.Handle
           AvaloniaProperty.RegisterDirect<HandleBaseControl, bool>(nameof(HasHalo), i => i.HasHalo);
 
 
-        public int UserNumber
+        public int? UserNumber
         {
             get => GetValue(UserNumberProperty);
             set => SetValue(UserNumberProperty, value);
@@ -91,6 +92,7 @@ namespace TitanControl.Views.Controls.Handle
             get => GetValue(HaloProperty);
             set => SetValue(HaloProperty, value);
         }
+
         public bool HasImage
         {
             get => _hasImage;
@@ -115,16 +117,16 @@ namespace TitanControl.Views.Controls.Handle
             set => SetValue(KeyProfileProperty, value);
         }
 
-        public bool IsSelected
+        public HandleType HandleType
         {
-            get => GetValue(IsSelectedProperty);
-            set => SetValue(IsSelectedProperty, value);
+            get => GetValue(HandleTypeProperty);
+            set => SetValue(HandleTypeProperty, value);
         }
 
-        public bool IsMoving
+        public ControlEditState EditState
         {
-            get => GetValue(IsMovingProperty);
-            set => SetValue(IsMovingProperty, value);
+            get => GetValue(EditStateProperty);
+            set => SetValue(EditStateProperty, value);
         }
 
         public bool IsInteractable
@@ -139,6 +141,11 @@ namespace TitanControl.Views.Controls.Handle
             set => SetValue(IsEnabledOverrideProperty, value);
         }
 
+        static HandleBaseControl()
+        {
+   
+        }
+
         private async Task LoadImage()
         {
             Image = await ImageHelper.LoadImageAsync(Icon!);
@@ -149,22 +156,17 @@ namespace TitanControl.Views.Controls.Handle
             base.OnPropertyChanged(change);
 
 
-            if (change.Property == EditMode.IsEnabledProperty)
+            if (change.Property == EditMode.IsEnabledProperty ||
+                change.Property == IsEnabledOverrideProperty)
             {
                 IsEnabled = IsEnabledOverride ?? !EditMode.GetIsEnabled(this);
                 return;
             }
 
-            if (change.Property == IsSelectedProperty)
+            if (change.Property == EditStateProperty)
             {
-                PseudoClasses.Set(":selected", (bool)change.NewValue!);
-                return;
-            }
-
-            if (change.Property == IsMovingProperty)
-            {
-                PseudoClasses.Set(":moving", (bool)change.NewValue!);
-                return;
+                PseudoClasses.Set(":selected", EditState == ControlEditState.Selected);
+                PseudoClasses.Set(":moving", EditState == ControlEditState.Moving);
             }
 
             if (change.Property == IconProperty)
@@ -183,7 +185,6 @@ namespace TitanControl.Views.Controls.Handle
 
             if (change.Property == HaloProperty)
                 HasHalo = change.NewValue != null;
-
         }
     }
 }

@@ -32,36 +32,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\TitanControl.WebAPI\TitanControl.WebAPI.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Views\Controls\Handle\HandleButtonControl.axaml.cs">
-      <DependentUpon>HandleButtonControl.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Controls\Handle\HandleFaderControl.axaml.cs">
-      <DependentUpon>HandleFaderControl.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Controls\IconButton.axaml.cs">
-      <DependentUpon>IconButton.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Controls\Layout\Field.axaml.cs">
-      <DependentUpon>Field.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Controls\TabButton.axaml.cs">
-      <DependentUpon>TabButton.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Pages\Session\SessionPage.axaml.cs">
-      <DependentUpon>SessionPage.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Windows\TextDialogWindow.axaml.cs">
-      <DependentUpon>TextDialogWindow.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\WorkspaceView.axaml.cs">
-      <DependentUpon>WorkspaceView.axaml</DependentUpon>
-    </Compile>
-    <Compile Update="Views\Windows\ModalDialogWindow.axaml.cs">
-      <DependentUpon>ModalDialogWindow.axaml</DependentUpon>
-    </Compile>
+    <ProjectReference Include="..\TitanControl.WebAPI\TitanControl.WebAPI.csproj" /> 
   </ItemGroup>
 </Project>

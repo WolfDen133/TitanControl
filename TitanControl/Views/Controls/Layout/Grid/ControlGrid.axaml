@@ -14,32 +14,37 @@
     <UserControl.DataTemplates>
         <DataTemplate DataType="handle:HandleFaderModel">
             <handleControls:HandleFaderControl
+
+                UserNumber="{Binding UserNumber}"
+                Legend="{Binding Legend}"
+                Icon="{Binding Icon}"
+                Halo="{Binding Halo}"
+                KeyProfile="{Binding Properties.KeyProfile}"
+                EditState="{Binding EditState}"
+                IsInteractable="{Binding !Properties.InteractionLocked}"
+
+                Mode="{Binding Properties.Interaction}"
+                Curve="{Binding Properties.Curve}"
+                Sensitivity="{Binding Properties.Sensitivity}"
+                Value="{Binding Value, Mode=TwoWay}"
+                ButtonEnabled="{Binding Properties.ButtonEnabled}"
+
                 CellHeight="{Binding #root.CellHeight}"
                 CellYSpan="{Binding Location.Height}"
-                IsSelected="{Binding IsSelected}"
-                IsMoving="{Binding IsMoving}"
-                Value="{Binding Value, Mode=TwoWay}"
-                UserNumber="{Binding UserNumber}"
-                Halo="{Binding Halo}"
-                Icon="{Binding Icon}"
-                Mode="{Binding Properties.Interaction}"
-                KeyProfile="{Binding Properties.KeyProfile}"
-                ButtonEnabled="{Binding Properties.ButtonEnabled}"
-                Sensitivity="{Binding Properties.Sensitivity}"
-                Curve="{Binding Properties.Curve}"
+
                 FaderMovedCommand="{Binding MoveCommand}"
                 />
         </DataTemplate>
         <DataTemplate DataType="handle:HandleButtonModel">
             <handleControls:HandleButtonControl
-                Halo="{Binding Halo}"
+                UserNumber="{Binding UserNumber}"
                 Legend="{Binding Legend}"
                 Icon="{Binding Icon}"
-                KeyProfile="{Binding KeyProfile}"
-                IsSelected="{Binding IsSelected}"
-                IsMoving="{Binding IsMoving}"
+                Halo="{Binding Halo}"
+                KeyProfile="{Binding Properties.KeyProfile}"
+                EditState="{Binding EditState}"
                 IsInteractable="{Binding !Properties.InteractionLocked}"
-                UserNumber="{Binding UserNumber}"
+                
                 PressCommand="{Binding PressCommand}"
                 ReleaseCommand="{Binding ReleaseCommand}"
                 />

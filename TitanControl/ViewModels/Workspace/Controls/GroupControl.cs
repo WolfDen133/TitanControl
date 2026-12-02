@@ -11,6 +11,7 @@ using TitanControl.Models;
 using TitanControl.Models.Control;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Workspace;
+using TitanControl.ViewModels.Controls.Handle;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 
 namespace TitanControl.ViewModels.Workspace.Controls
@@ -18,8 +19,8 @@ namespace TitanControl.ViewModels.Workspace.Controls
     public class GroupControl : 
         ObservableObject, IWorkspaceControl, ISaveable
     {
-        private bool _isSelected;
-        private bool _isMoving;
+        private ControlEditState _editState;
+
         private Rectangle _location;
         private string _name = string.Empty;
         public ControlId ControlId => ControlId.Group;
@@ -41,16 +42,23 @@ namespace TitanControl.ViewModels.Workspace.Controls
             get => _name;
             set => SetProperty(ref _name, value);
         }
-
-        public bool IsMoving
+        
+        public ControlEditState EditState
         {
-            get => _isMoving;
-            set => SetProperty(ref _isMoving, value);
+            get => _editState;
+            set => SetProperty(ref _editState, value);
         }
+
         public bool IsSelected
         {
-            get => _isSelected;
-            set => SetProperty(ref _isSelected, value);
+            get => EditState.HasFlag(ControlEditState.Selected);
+            set
+            {
+                if (value)
+                    EditState |= ControlEditState.Selected;
+                else
+                    EditState &= ~ControlEditState.Selected;
+            }
         }
 
         public IWorkspaceControl Copy()
@@ -58,7 +66,6 @@ namespace TitanControl.ViewModels.Workspace.Controls
             return new GroupControl
             {
                 Location = this.Location,
-                IsMoving = this.IsMoving,
                 IsSelected = this.IsSelected
             };
         }

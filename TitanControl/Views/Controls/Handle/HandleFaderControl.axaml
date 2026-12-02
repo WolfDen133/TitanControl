@@ -15,7 +15,7 @@
                 <controls:HandleFaderControl 
                     VerticalAlignment="Stretch" 
                     Classes="button"
-                    IsMoving="True"
+                    
                     />
         </Border>
     </Design.PreviewWith>

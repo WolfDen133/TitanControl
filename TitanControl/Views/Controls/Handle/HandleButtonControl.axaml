@@ -12,126 +12,232 @@
     -->
 
     <Design.PreviewWith>
-        <Border Padding="15" Background="{DynamicResource BackgroundBrush}" Width="200" Height="150">
+        <Border Padding="15" Background="{DynamicResource BackgroundDDBrush}" Width="200" Height="150">
                 <controls:HandleButtonControl 
-                    IsEnabled="True" 
+                    IsEnabled="False" 
                     VerticalAlignment="Stretch" 
-                    IsMoving="False"/>
+                    Halo="Blue"
+                    Legend="Hello world"
+                    HandleType="PlaybackGroup"
+                    UserNumber="24"/>
         </Border>
     </Design.PreviewWith>
 
     <ControlTheme x:Key="{x:Type controls:HandleButtonControl}"
                   TargetType="controls:HandleButtonControl">
+
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="VerticalAlignment" Value="Stretch"/>
+
+        <Setter Property="Background" Value="{DynamicResource BackgroundDBrush}"/>
+        <Setter Property="ClipToBounds" Value="False"/>
+
+        <Setter Property="CornerRadius" Value="4"/>
+
         <Setter Property="Template">
             <ControlTemplate>
-                <Panel Background="Transparent">
+                <Panel>
                     <Border
-                        x:Name="ControlBorder"
-                        Background="{TemplateBinding Background}"
+                        x:Name="PART_MovingOverlay"
+                        ZIndex="20"
+                        Opacity="0">
+                        <Panel>
+                            <Panel.Styles>
+                            <Style Selector="Path.corner">
+                                <Setter Property="Stroke" Value="White"/>
+                                <Setter Property="StrokeThickness" Value="1.5"/>
+                                <Setter Property="StrokeJoin" Value="Round"/>
+                                <Setter Property="StrokeLineCap" Value="Round"/>
+                                <Setter Property="Stretch" Value="None"/>
+                            </Style>
+                        </Panel.Styles>
+
+                        <!-- Top Left -->
+                        <Path Classes="corner"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Top"
+                              Data="M 0,14 L 0,0 L 14,0"/>
+
+                        <!-- Top Right -->
+                        <Path Classes="corner"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Top"
+                              Data="M 0,0 L 14,0 L 14,14"/>
+
+                        <!-- Bottom Left -->
+                        <Path Classes="corner"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Bottom"
+                              Data="M 0,0 L 0,14 L 14,14"/>
+
+                        <!-- Bottom Right -->
+                        <Path Classes="corner"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Bottom"
+                              Data="M 0,14 L 14,14 L 14,0"/>
+                        </Panel>
+                         
+                    </Border>
+                    <Border
+                        x:Name="PART_Halo"
+                        ZIndex="10"
                         BorderBrush="{TemplateBinding Halo, 
                             Converter={StaticResource HaloStringToBrushConverter},
                             ConverterParameter=0.7}"
                         IsVisible="{TemplateBinding HasHalo}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
                         BorderThickness="1"/>
                     <Border
-                        x:Name="SelectionBorder"
-                        Background="{DynamicResource ForegroundSecondaryBrush}"
-                        Opacity="0"
-                        IsHitTestVisible="False"/>
+                        x:Name="PART_Container"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Margin="0.9 0.9"
+                            ClipToBounds="True"
+                            ZIndex="0">
+                    
+                        <Panel>
+                            <Grid RowDefinitions="Auto,*" ClipToBounds="True">
+                                <Border 
+                                    ZIndex="10"
+                                    x:Name="PART_Info"
+                                    Padding="3 2"
+                                    Background="{TemplateBinding Halo, 
+                                        Converter={StaticResource HaloStringToBrushConverter}, 
+                                        ConverterParameter=0.1}"
+                                    BorderBrush="{TemplateBinding Halo, 
+                                        Converter={StaticResource HaloStringToBrushConverter}, 
+                                        ConverterParameter=0.5}"
+                                    BorderThickness="0, 0, 0, 1"> 
 
-                    <Grid RowDefinitions="Auto,*">
-                       
-                        <Border Padding="5, 4"
-                                Background="{TemplateBinding Halo, Converter={StaticResource HaloStringToBrushConverter}, ConverterParameter=0.2}"> 
+                                    <Grid
+                                        ColumnDefinitions="Auto,*,Auto">
+                                        <Border
+                                            x:Name="PART_UserNumber"
+                                            Padding="3"
+                                            CornerRadius="5"
+                                            Background="#2f444444"
+                                            IsVisible="{TemplateBinding HandleType, Converter={StaticResource InvertedEnumMatchConverter}, ConverterParameter=None}"
+                                            Classes="drop-s">
+                                    
+                                            <Grid ColumnDefinitions="Auto, *" ColumnSpacing="3">
+                                                <Svg 
+                                                    Path="{TemplateBinding HandleType, 
+                                                        Converter={StaticResource HandleTypeToIconConverter}, 
+                                                        ConverterParameter=None}"
+                                                    Width="14"
+                                                    Height="14"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Center"
+                                                    CurrentColor="{DynamicResource Foreground}"/>
 
-                            <Grid
-                                ColumnDefinitions="Auto,*,Auto">
-                                
-                                <Border
-                                    x:Name="UserNumber"
-                                    Padding="5,2"
-                                    CornerRadius="5"
-                                    Background="{DynamicResource BackgroundLBrush}"
-                                    BorderThickness="1"
-                                    BorderBrush="{TemplateBinding Halo, Converter={StaticResource HaloStringToBrushConverter}, ConverterParameter=0.3}">
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Text="{TemplateBinding UserNumber}"
+                                                    Foreground="{TemplateBinding Foreground}"
+                                                    Classes="context"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
 
-                                    <TextBlock
-                                        Text="{TemplateBinding UserNumber}"
-                                        Foreground="{TemplateBinding Foreground}"
-                                        HorizontalAlignment="Center"/>
+
+                                        <TextBlock
+                                            x:Name="KeyProfile"
+                                            Grid.Column="2"
+                                            Text="{TemplateBinding KeyProfile}"
+                                            Classes="value"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+                                    </Grid>
                                 </Border>
 
+
+                                <Image
+                                    Grid.Row="1"
+                                    Margin="5"
+                                    IsVisible="{TemplateBinding HasImage}"
+                                    Source="{TemplateBinding Image}"
+                                    Stretch="Uniform"/>
+
+                                <Border 
+                                    Grid.RowSpan="2"
+                                    x:Name="PART_PressedOverlay"
+                                    IsHitTestVisible="False"
+                                    Opacity="0.05"
+                                    Background="{Binding Halo,
+                                        RelativeSource={RelativeSource TemplatedParent},
+                                        Converter={StaticResource HaloStringToBrushConverter},
+                                        ConverterParameter=0.3}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"/>
+                        
+
                                 <TextBlock
-                                    x:Name="KeyProfile"
-                                    Grid.Column="2"
-                                    Text="{TemplateBinding KeyProfile}"
-                                    VerticalAlignment="Center"
-                                    Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+                                    Grid.Row="1"
+                                        IsVisible="{TemplateBinding HasLegend}"
+                                        Text="{TemplateBinding Legend}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Classes="h2"
+                                        FontSize="12"
+                                        ZIndex="10"/>
+
+                                <Border
+                                    x:Name="PART_SelectionOverlay"
+                                    Background="{DynamicResource ForegroundSecondaryBrush}"
+                                    Opacity="0"
+                                    ZIndex="0"
+                                    Grid.RowSpan="2"
+                                    IsHitTestVisible="False"/>
+
+                                <Rectangle Grid.RowSpan="2"
+                                        x:Name="DisabledFill"
+                                        ZIndex="30"
+                                        Fill="#4f999999"
+                                        Opacity="{TemplateBinding IsEnabled, 
+                                            Converter={x:Static BoolConverters.Not}}"/>
                             </Grid>
-
-                        </Border>
-                        <Border Grid.Row="1"
-                                x:Name="PART_PressedOverlay"
-                                IsHitTestVisible="False"
-                                Opacity="0"
-                                Background="{Binding Halo,
-                                    RelativeSource={RelativeSource TemplatedParent},
-                                    Converter={StaticResource HaloStringToBrushConverter},
-                                    ConverterParameter=0.3}"
-                                CornerRadius="{TemplateBinding CornerRadius}"/>
-                        <Grid 
-                            Grid.Row="1"
-                                Margin="5">
-
-                            <Image
-                                IsVisible="{TemplateBinding HasImage}"
-                                Source="{TemplateBinding Image}"
-                                Stretch="Uniform"/>
-
-                            <TextBlock
-                                IsVisible="{TemplateBinding HasLegend}"
-                                Text="{TemplateBinding Legend}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                FontWeight="SemiBold"
-                                FontSize="12"/>
-                        </Grid>
-
-                        <Rectangle Grid.Row="1"
-                                x:Name="DisabledFill"
-                                Fill="{TemplateBinding Halo, 
-                                Converter={StaticResource HaloStringToBrushConverter}, 
-                                    ConverterParameter=0.4}"
-                                Opacity="{TemplateBinding IsEnabled, 
-                                    Converter={x:Static BoolConverters.Not}}"/>
-                    </Grid>
   
+                        </Panel>
+                    </Border>
                 </Panel>
             </ControlTemplate>
         </Setter>
-        
-        <Style Selector="^:selected">
-            <Style Selector="^ Border#SelectionBorder">
+        <Style Selector="^:pressed">
+            <Style Selector="^ Border#PART_PressedOverlay">
                 <Setter Property="Opacity" Value="1"/>
-            </Style>
-
-            <Style Selector="^ Border#UserNumber">
-                <Setter Property="Background" Value="{DynamicResource ForegroundSecondaryBrush}"/>
-            </Style>
-
-            <Style Selector="^ TextBlock">
-                <Setter Property="Foreground" Value="{DynamicResource BackgroundLBrush}"/>
-            </Style>
-
+            </Style> 
         </Style>
         <Style Selector="^:moving">
-            <Style Selector="^ Border#ControlBorder">
-                <Setter Property="BorderBrush"
-                    Value="{DynamicResource ForegroundBrush}"/>
-                <Setter Property="BorderThickness"
-                        Value="2"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Style Selector="^ Border#PART_MovingOverlay">
+                <Setter Property="Opacity" Value="1"/>
+            </Style>
+            <Style Selector="^ Border#PART_Container">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Opacity" Value="0.5"/>
+            </Style>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Style Selector="^ Border#PART_SelectionOverlay">
+                <Setter Property="Opacity" Value="0.8"/>
+            </Style>
+            <Style Selector="^ TextBlock">                
+                <Setter Property="Foreground" Value="{DynamicResource BackgroundLLBrush}"/>
+            </Style>
+            <Style Selector="^ Svg">
+                <Setter Property="CurrentColor" Value="{DynamicResource BackgroundLL}"/>
+            </Style>
+            <Style Selector="^ Border#PART_UserNumber">
+                <Setter Property="Background" Value="#4fffffff"/>
+            </Style>
+            <Style Selector="^ Border#PART_Halo">
+                <Setter 
+                    Property="BorderBrush" 
+                    Value="{Binding Halo, 
+                        RelativeSource={RelativeSource AncestorType=controls:HandleButtonControl},
+                        Converter={StaticResource HaloStringToBrushConverter},
+                        ConverterParameter=1}"/>
             </Style>
         </Style>
     </ControlTheme>

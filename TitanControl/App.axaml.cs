@@ -10,7 +10,7 @@ using TitanControl.Disk.Resporitory.Workspace;
 using TitanControl.Helper;
 using TitanControl.Logging;
 using TitanControl.Services.Dialog;
-using TitanControl.Services.Handle.Command;
+using TitanControl.Services.Command;
 using TitanControl.Services.Session;
 using TitanControl.Services.Workspace;
 using TitanControl.ViewModel;

@@ -14,17 +14,35 @@ namespace TitanControl.Views.Controls.Handle
     [PseudoClasses(":pressed")]
     public class HandleButtonControl : HandleBaseControl
     {
-        private readonly Transitions _releaseTransitions =
+        private readonly Transitions _releaseOpacityTransitions =
         [
             new DoubleTransition
             {
-                Property = Visual.OpacityProperty,
+                Property = OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(200),
+                Easing = new CubicEaseOut()
+            },
+        ];
+
+        private readonly Transitions _releaseBorderTransitions =
+        [
+            new BrushTransition
+            {
+                Property = BorderBrushProperty,
+                Duration = TimeSpan.FromMilliseconds(200),
+                Easing = new CubicEaseOut()
+            },
+            new BrushTransition
+            {
+                Property = BackgroundProperty,
                 Duration = TimeSpan.FromMilliseconds(200),
                 Easing = new CubicEaseOut()
             }
         ];
 
         private Border? _pressedOverlay;
+        private Border? _info;
+
 
         public static readonly StyledProperty<ICommand?> PressCommandProperty =
             AvaloniaProperty.Register<HandleButtonControl, ICommand?>(
@@ -52,6 +70,9 @@ namespace TitanControl.Views.Controls.Handle
 
             _pressedOverlay =
                 e.NameScope.Find<Border>("PART_PressedOverlay");
+
+            _info =
+                e.NameScope.Find<Border>("PART_Info");
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -63,12 +84,8 @@ namespace TitanControl.Views.Controls.Handle
 
             e.Pointer.Capture(this);
 
-            if (_pressedOverlay is not null)
-            {
-                // Press is instant.
-                _pressedOverlay.Transitions = null;
-                _pressedOverlay.Opacity = 1;
-            }
+            _pressedOverlay?.Transitions = null;
+            _info?.Transitions = null;
 
             PseudoClasses.Set(":pressed", true);
 
@@ -81,17 +98,13 @@ namespace TitanControl.Views.Controls.Handle
         {
             base.OnPointerReleased(e);
 
+            _pressedOverlay?.Transitions = _releaseOpacityTransitions;
+            _info?.Transitions = _releaseBorderTransitions;
+
             PseudoClasses.Set(":pressed", false);
 
-            if (_pressedOverlay is not null)
-            {
-                // Release fades smoothly away.
-                _pressedOverlay.Transitions = _releaseTransitions;
-                _pressedOverlay.Opacity = 0;
-            }
-
             ReleaseCommand?.Execute(null);
-
+            
             e.Pointer.Capture(null);
 
             e.Handled = true;

@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TitanControl.Logging;
-using TitanControl.Services.Handle.Command.Action;
+using TitanControl.Services.Command.Action;
 using TitanControl.Services.Session;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 using TitanControl.Views.Controls.Toolbar.Button;
@@ -15,7 +15,7 @@ using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Model;
 using ApiHandle = TitanControl.WebAPI.Data.Model.Handle;
 
-namespace TitanControl.Services.Handle.Command.Map
+namespace TitanControl.Services.Command.Map
 {
     public class ButtonCommandMap : ICommandMap
     {
