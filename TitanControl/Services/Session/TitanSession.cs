@@ -211,7 +211,7 @@ namespace TitanControl.Services.Session
 
             Log.Debug($"Attempting to establish connection for session {Name}({ID}) to {IPAddress}:{Port} on interface {selectedInterface}.", LoggingCategory);
 
-            Api = new Titan(IPAddress, Port, PortInteractive ?? -1, UseHttps, selectedInterface);
+            Api = new Titan(IPAddress, Port, UseHttps, selectedInterface);
             Api!.Start();
 
             lock (_sync)

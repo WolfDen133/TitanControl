@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TitanControl.Logging", "Tit
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TitanControl.WebAPI", "TitanControl.WebAPI\TitanControl.WebAPI.csproj", "{88A7CDE8-82B4-9491-D106-B096F05AB0F5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TitanControl.Tests", "TitanControl.Tests\TitanControl.Tests.csproj", "{BEAAECBD-861B-4FA6-85EE-81E7DE09BEB3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,6 +32,10 @@ Global
 		{88A7CDE8-82B4-9491-D106-B096F05AB0F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{88A7CDE8-82B4-9491-D106-B096F05AB0F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{88A7CDE8-82B4-9491-D106-B096F05AB0F5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BEAAECBD-861B-4FA6-85EE-81E7DE09BEB3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BEAAECBD-861B-4FA6-85EE-81E7DE09BEB3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BEAAECBD-861B-4FA6-85EE-81E7DE09BEB3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BEAAECBD-861B-4FA6-85EE-81E7DE09BEB3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

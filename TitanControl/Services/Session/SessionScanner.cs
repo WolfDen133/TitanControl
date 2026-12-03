@@ -1,4 +1,6 @@
-﻿using System;
+using System;
+using System.Buffers.Binary;
+using System.Text;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -18,8 +20,8 @@ using TitanControl.WebAPI.Data.Model;
 namespace TitanControl.Services.Session
 {
     /// <summary>
-    /// Continuously scans the subnet associated with a selected local IPv4
-    /// interface for Titan WebAPI endpoints.
+    /// Discovers Titan WebAPI endpoints using CITP and SLP multicast
+    /// on a selected local IPv4 interface, then validates them over HTTP.
     ///
     /// Existing sessions supplied to StartAsync are validated in place.
     /// Newly discovered sessions are exposed through Results.
@@ -101,7 +103,7 @@ namespace TitanControl.Services.Session
         /// Maximum time allowed for each individual connection or DeviceInfo request.
         /// </param>
         /// <param name="delayBetweenScans">
-        /// Delay between completed subnet scan passes.
+        /// Delay between discovery validation passes.
         /// </param>
         /// <param name="maximumConcurrency">
         /// Maximum number of simultaneous connection attempts.
@@ -305,63 +307,239 @@ namespace TitanControl.Services.Session
                 .ConfigureAwait(false);
         }
 
-        private async Task ScanLoopAsync(
-            CancellationToken cancellationToken)
-        {
-            await SetScannerRunningAsync(true)
-                .ConfigureAwait(false);
+        private static readonly IPAddress CitpGroup = IPAddress.Parse("224.0.0.180");
+        private static readonly IPAddress SlpGroup = IPAddress.Parse("239.255.255.253");
+        private const int CitpPort = 4809;
+        private const int SlpPort = 427;
+        private static readonly TimeSpan SlpInterval = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan CandidateLifetime = TimeSpan.FromSeconds(30);
 
+        private async Task ScanLoopAsync(CancellationToken cancellationToken)
+        {
+            var candidates = new ConcurrentDictionary<IPAddress, DateTimeOffset>();
+            RememberCandidate(candidates, _localInterfaceAddress);
+            using var discoveryCancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task citp = Task.CompletedTask;
+            Task slp = Task.CompletedTask;
+            await SetScannerRunningAsync(true).ConfigureAwait(false);
             try
             {
+                citp = ListenCitpAsync(candidates, discoveryCancellation.Token);
+                slp = DiscoverSlpAsync(candidates, discoveryCancellation.Token);
                 while (!cancellationToken.IsCancellationRequested)
                 {
-                    Log.Debug(
-                        "Beginning subnet scan.",
-                        "SessionScanner");
+                    // Validate persisted endpoints even if multicast is blocked.
+                    // The caller owns these objects; do not add them to Results.
+                    var existing = _existingSessions.ToArray();
+                    var known = _knownSessions.Values.ToArray();
+                    var addresses = candidates.ToArray();
+                    var validatedExisting = new ConcurrentDictionary<string, byte>();
+                    var options = new ParallelOptions
+                    {
+                        CancellationToken = cancellationToken,
+                        MaxDegreeOfParallelism = _maximumConcurrency
+                    };
 
-                    await ScanSubnetOnceAsync(cancellationToken)
-                        .ConfigureAwait(false);
+                    await Parallel.ForEachAsync(existing, options, async (session, token) =>
+                    {
+                        if (await ValidateExistingSessionAsync(session, token).ConfigureAwait(false))
+                            validatedExisting.TryAdd(CreateDiscoveryKey(session.IPAddress, session.Port, session.UseHttps), 0);
+                    }).ConfigureAwait(false);
 
-                    Log.Debug(
-                        $"Subnet scan complete. {_results.Count} new sessions discovered.",
-                        "SessionScanner");
+                    await Parallel.ForEachAsync(known, options, async (session, token) =>
+                    {
+                        await RefreshDiscoveredSessionAsync(session, token).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
 
-                    if (_delayBetweenScans == TimeSpan.Zero)
-                        continue;
+                    // A valid saved endpoint has already been checked in this pass.
+                    // A saved endpoint with a different identity can still be discovered.
+                    var now = DateTimeOffset.UtcNow;
+                    // Also discover a simulator running on the selected local address.
+                    RememberCandidate(candidates, _localInterfaceAddress);
+                    await Parallel.ForEachAsync(addresses, options, async (entry, token) =>
+                    {
+                        if (now - entry.Value > CandidateLifetime)
+                        {
+                            // Remove only the expired observation, not a newer update.
+                            ((ICollection<KeyValuePair<IPAddress, DateTimeOffset>>)candidates)
+                                .Remove(entry);
+                            return;
+                        }
+                        string key = CreateDiscoveryKey(entry.Key, NormalPort, _useHttps);
+                        if (_knownSessions.ContainsKey(key) || validatedExisting.ContainsKey(key)) return;
+                        await ScanAddressAsync(entry.Key, token).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
 
-                    await Task.Delay(
-                            _delayBetweenScans,
-                            cancellationToken)
-                        .ConfigureAwait(false);
+                    // Avoid a busy loop when the old scan delay was set to zero.
+                    await Task.Delay(_delayBetweenScans > TimeSpan.Zero
+                        ? _delayBetweenScans : TimeSpan.FromMilliseconds(100),
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
             finally
             {
-                await SetScannerRunningAsync(false)
-                    .ConfigureAwait(false);
+                discoveryCancellation.Cancel();
+                try { await Task.WhenAll(citp, slp).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (discoveryCancellation.IsCancellationRequested) { }
+                finally { await SetScannerRunningAsync(false).ConfigureAwait(false); }
             }
         }
 
-        private async Task ScanSubnetOnceAsync(
-            CancellationToken cancellationToken)
+        private bool IsLocalCandidate(IPAddress address)
         {
-            var options = new ParallelOptions
-            {
-                CancellationToken = cancellationToken,
-                MaxDegreeOfParallelism = _maximumConcurrency
-            };
+            if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+            if (IPAddress.IsLoopback(address)) return IPAddress.IsLoopback(_localInterfaceAddress);
+            uint ip = ToUInt32(address);
+            uint mask = ToUInt32(_subnetMask);
+            uint network = ToUInt32(_localInterfaceAddress) & mask;
+            uint broadcast = network | ~mask;
+            return ip != 0 && (ip >> 28) != 14 && (ip & mask) == network &&
+                (broadcast - network <= 1 || (ip != network && ip != broadcast));
+        }
 
-            await Parallel.ForEachAsync(
-                    EnumerateSubnetAddresses(
-                        _localInterfaceAddress,
-                        _subnetMask),
-                    options,
-                    async (address, token) =>
+        private void RememberCandidate(ConcurrentDictionary<IPAddress, DateTimeOffset> candidates,
+            IPAddress address)
+        {
+            if (IsLocalCandidate(address)) candidates[address] = DateTimeOffset.UtcNow;
+        }
+
+        private async Task ListenCitpAsync(ConcurrentDictionary<IPAddress, DateTimeOffset> candidates,
+            CancellationToken token)
+        {
+            try
+            {
+                using var udp = new UdpClient(AddressFamily.InterNetwork);
+                udp.Client.ExclusiveAddressUse = false;
+                udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                udp.Client.Bind(new IPEndPoint(IPAddress.Any, CitpPort));
+                udp.JoinMulticastGroup(CitpGroup, _localInterfaceAddress);
+                Log.Debug("Listening for CITP peer announcements.", "SessionScanner");
+                while (!token.IsCancellationRequested)
+                {
+                    UdpReceiveResult packet = await udp.ReceiveAsync(token).ConfigureAwait(false);
+                    if (IsTitanCitpAnnouncement(packet.Buffer))
+                        RememberCandidate(candidates, packet.RemoteEndPoint.Address);
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (SocketException ex)
+            {
+                Log.Warning($"CITP discovery unavailable: {ex.Message}", "SessionScanner");
+            }
+        }
+
+        internal static bool IsTitanCitpAnnouncement(byte[] data)
+        {
+            // CITP header: 20 bytes; PINF: 4 bytes; listening port: 2 bytes.
+            if (data.Length < 29 || Encoding.ASCII.GetString(data, 0, 4) != "CITP" ||
+                data[4] != 1 || Encoding.ASCII.GetString(data, 16, 4) != "PINF" ||
+                Encoding.ASCII.GetString(data, 20, 4) != "PLoc") return false;
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8, 4));
+            if (size != data.Length ||
+                BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(12, 2)) != 1 ||
+                BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(14, 2)) != 0) return false;
+            string[] fields = Encoding.UTF8.GetString(data, 26, data.Length - 26).Split('\0');
+            return fields.Length >= 4 && fields[3] == string.Empty &&
+                string.Equals(fields[0], "LightingConsole", StringComparison.OrdinalIgnoreCase) &&
+                (fields[1].Contains("Avolites", StringComparison.OrdinalIgnoreCase) ||
+                 fields[1].Contains("Titan", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task DiscoverSlpAsync(ConcurrentDictionary<IPAddress, DateTimeOffset> candidates,
+            CancellationToken token)
+        {
+            // RFC 2608 SrvTypeRqst: enumerate service types without guessing
+            // Avolites' private service type. Responding agents are candidates,
+            // not confirmed desks; DeviceInfo remains the final authority.
+            if (IPAddress.IsLoopback(_localInterfaceAddress)) return;
+            try
+            {
+                using var udp = new UdpClient(AddressFamily.InterNetwork);
+                udp.Client.Bind(new IPEndPoint(_localInterfaceAddress, 0));
+                udp.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface,
+                    _localInterfaceAddress.GetAddressBytes());
+                udp.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 1);
+                var destination = new IPEndPoint(SlpGroup, SlpPort);
+                while (!token.IsCancellationRequested)
+                {
+                    ushort xid = (ushort)Random.Shared.Next(1, 65536);
+                    byte[] query = BuildSlpTypeRequest(xid);
+                    await udp.SendAsync(query.AsMemory(), destination, token).ConfigureAwait(false);
+                    using var window = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    window.CancelAfter(SlpInterval);
+                    try
                     {
-                        await ScanAddressAsync(address, token)
-                            .ConfigureAwait(false);
-                    })
-                .ConfigureAwait(false);
+                        while (!window.IsCancellationRequested)
+                        {
+                            UdpReceiveResult packet = await udp.ReceiveAsync(window.Token).ConfigureAwait(false);
+                            if (IsSlpTypeReply(packet.Buffer, xid))
+                                RememberCandidate(candidates, packet.RemoteEndPoint.Address);
+                        }
+                    }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (SocketException ex)
+            {
+                Log.Warning($"SLP discovery unavailable: {ex.Message}", "SessionScanner");
+            }
+        }
+
+        internal static byte[] BuildSlpTypeRequest(ushort xid)
+        {
+            byte[] scopes = Encoding.ASCII.GetBytes("DEFAULT,ACN-DEFAULT");
+            // Header (14), language (2), previous responders length (2),
+            // naming authority length (2), scope length (2), scope bytes.
+            byte[] data = new byte[22 + scopes.Length];
+            data[0] = 2; data[1] = 9; // SLPv2 SrvTypeRqst
+            data[2] = (byte)(data.Length >> 16);
+            data[3] = (byte)(data.Length >> 8);
+            data[4] = (byte)data.Length;
+            data[5] = 0x20; // multicast request flag
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(10, 2), xid);
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(12, 2), 2);
+            data[14] = (byte)'e'; data[15] = (byte)'n';
+            // Empty previous responder list; all naming authorities.
+            data[18] = 0xff; data[19] = 0xff;
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(20, 2), (ushort)scopes.Length);
+            scopes.CopyTo(data, 22);
+            return data;
+        }
+
+        internal static bool IsSlpTypeReply(byte[] data, ushort xid)
+        {
+            if (data.Length < 18 || data[0] != 2 || data[1] != 10 ||
+                BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(10, 2)) != xid) return false;
+            int size = (data[2] << 16) | (data[3] << 8) | data[4];
+            if (size != data.Length) return false;
+            int offset = 14 + BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(12, 2));
+            if (offset > size - 4) return false;
+            if (BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(offset, 2)) != 0) return false;
+            int length = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(offset + 2, 2));
+            return length > 0 && length <= size - offset - 4;
+        }
+
+        private async Task<bool> ValidateExistingSessionAsync(TitanSession session, CancellationToken token)
+        {
+            Device? device = await GetDeviceInfoAsync(session.IPAddress, session.Port,
+                session.UseHttps, token).ConfigureAwait(false);
+            bool matches = device is not null && IdentityEquals(session.Name, device.Legend) &&
+                (string.IsNullOrWhiteSpace(session.ComputerName) ||
+                 IdentityEquals(session.ComputerName, device.ComputerName));
+            int? interactive = matches
+                ? await DetectInteractivePortAsync(session.IPAddress, token).ConfigureAwait(false)
+                : null;
+            await RunOnCapturedContextAsync(() =>
+            {
+                if (matches) session.ComputerName = device!.ComputerName ?? string.Empty;
+                session.PortInteractive = interactive;
+                // Preserve the original scanner's saved-session Disabled convention.
+                // Do not change connection state of a valid saved session here.
+                if (!matches) session.State = SessionConnectionState.Disabled;
+            }).ConfigureAwait(false);
+            return matches;
         }
 
         private async Task ScanAddressAsync(
@@ -387,15 +565,6 @@ namespace TitanControl.Services.Session
 
                 return;
             }
-
-            bool normalPortAvailable = await IsPortOpenAsync(
-                    address,
-                    NormalPort,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (!normalPortAvailable)
-                return;
 
             Device? device = await GetDeviceInfoAsync(
                     address,
@@ -428,7 +597,7 @@ namespace TitanControl.Services.Session
                 {
                     existingSession.ComputerName = device.ComputerName ?? string.Empty;
                     existingSession.PortInteractive = interactivePort;
-                    existingSession.State = SessionConnectionState.Disabled;
+                    // Existing session state is managed by its owner.
                 }).ConfigureAwait(false);
 
                 Log.Trace(
@@ -666,6 +835,7 @@ namespace TitanControl.Services.Session
         {
             var handler = new SocketsHttpHandler
             {
+                UseProxy = false,
                 ConnectCallback = async (
                     context,
                     cancellationToken) =>
@@ -827,39 +997,6 @@ namespace TitanControl.Services.Session
                 nameof(localAddress));
         }
 
-        private static IEnumerable<IPAddress> EnumerateSubnetAddresses(
-            IPAddress localAddress,
-            IPAddress subnetMask)
-        {
-            // The entire 127.0.0.0/8 range is loopback. Only probe the selected
-            // loopback address once rather than treating every 127.x.x.x address
-            // as a separate device.
-            if (IPAddress.IsLoopback(localAddress))
-            {
-                yield return localAddress;
-                yield break;
-            }
-
-            uint local = ToUInt32(localAddress);
-            uint mask = ToUInt32(subnetMask);
-
-            uint network = local & mask;
-            uint broadcast = network | ~mask;
-
-            if (broadcast - network <= 1)
-            {
-                yield return localAddress;
-                yield break;
-            }
-
-            for (uint current = network + 1;
-                 current < broadcast;
-                 current++)
-            {
-                yield return FromUInt32(current);
-            }
-        }
-
         private static uint ToUInt32(IPAddress address)
         {
             byte[] bytes = address.GetAddressBytes();
@@ -869,17 +1006,6 @@ namespace TitanControl.Services.Session
                 ((uint)bytes[1] << 16) |
                 ((uint)bytes[2] << 8) |
                 bytes[3];
-        }
-
-        private static IPAddress FromUInt32(uint address)
-        {
-            return new IPAddress(
-            [
-                (byte)(address >> 24),
-                (byte)(address >> 16),
-                (byte)(address >> 8),
-                (byte)address
-            ]);
         }
 
         private static string CreateDiscoveryKey(

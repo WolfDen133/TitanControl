@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
+ <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -13,5 +12,8 @@
 	<ItemGroup>
 		<ProjectReference Include="..\TitanControl.Logging\TitanControl.Logging.csproj" />
 	</ItemGroup>
+    <ItemGroup>
+	    <InternalsVisibleTo Include="TitanControl.Tests" />
+    </ItemGroup>
 
 </Project>

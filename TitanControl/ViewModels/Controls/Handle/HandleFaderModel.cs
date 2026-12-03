@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.Input;
+using System;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using TitanControl.Logging;

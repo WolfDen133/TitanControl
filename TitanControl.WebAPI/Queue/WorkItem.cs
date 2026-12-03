@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using TitanControl.WebAPI.Queue.Interface;
 using TitanControl.Logging;
 
 namespace TitanControl.WebAPI.Queue
@@ -55,18 +54,6 @@ namespace TitanControl.WebAPI.Queue
 
             try
             {
-                /*
-                 * Log.RunAsync provides:
-                 *
-                 * - Operation correlation.
-                 * - Start and completion logging.
-                 * - Duration measurement.
-                 * - Exception logging.
-                 * - Active-operation tracking.
-                 *
-                 * It rethrows failures, allowing this WorkItem to pass the
-                 * same exception back to the caller.
-                 */
                 TResult result = await Log.RunAsync(
                     OperationName,
                     _work,
@@ -92,6 +79,17 @@ namespace TitanControl.WebAPI.Queue
                  */
                 _completionSource.TrySetException(exception);
             }
+        }
+
+        internal bool TryComplete(TResult result)
+        {
+            if (_callerCancellationToken.IsCancellationRequested)
+            {
+                return _completionSource.TrySetCanceled(
+                    _callerCancellationToken);
+            }
+
+            return _completionSource.TrySetResult(result);
         }
 
         public void Cancel(CancellationToken cancellationToken)
