@@ -40,9 +40,36 @@ namespace TitanControl.Services.Command.Map
 
         public void RegisterMaps()
         {
-            _commandMap.Add((HandleType.Cue, FaderRole.Playback), new()
+            _commandMap.Clear();
+
+            foreach (var handleType in new[]
             {
-                [CommandEvent.FaderMove] = SetPlaybackLevelAsync,
+                HandleType.Cue,
+                HandleType.CueList,
+                HandleType.Chase
+            })
+            {
+                _commandMap.Add((handleType, FaderRole.Playback), new()
+                {
+                    [CommandEvent.FaderMove] = SetPlaybackLevelAsync,
+                });
+            }
+
+            
+            _commandMap.Add((HandleType.Rate, FaderRole.Speed), new()
+            {
+                [CommandEvent.FaderMove] = SetMasterLevelAsync,
+            });
+
+            _commandMap.Add((HandleType.Master, FaderRole.Size), new()
+            {
+                [CommandEvent.FaderMove] = SetMasterLevelAsync,
+            });
+
+
+            _commandMap.Add((HandleType.Group, FaderRole.Size), new()
+            {
+                [CommandEvent.FaderMove] = SetGroupLevelAsync,
             });
         }
 
@@ -75,27 +102,33 @@ namespace TitanControl.Services.Command.Map
             return value(HandleReference.FromTitanId(handle?.TitanId ?? -1), data);
         }
 
-        private async Task SetPlaybackLevelAsync(HandleReference handle, double level)
+        private async Task SetPlaybackLevelAsync(
+            HandleReference handle,
+            double level)
         {
-            try
-            {
-                var result = await _session?.Playbacks.Play(
-                    handle,
-                    Math.Clamp(level, 0.0, 1.0))!;
+            await _session!.Playbacks.Play(
+                handle,
+                Math.Clamp(level, 0d, 1d));
+        }
 
-                if (result == ContinuousUpdateResult.Superseded)
-                    return;
+        private async Task SetMasterLevelAsync(
+            HandleReference handle,
+            double level)
+        {
+            await _session!.Masters.Level(
+                handle,
+                (float)Math.Clamp(level, 0d, 1d));
+        }
 
-                // Latest command was successfully sent.
-            }
-            catch (OperationCanceledException)
-            {
-                // Operation cancelled.
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex.Message);
-            }
+        private Task SetGroupLevelAsync(
+            HandleReference handle,
+            double level)
+        {
+            _session!.Groups.Level(
+                handle,
+                (float)Math.Clamp(level, 0d, 1d));
+
+            return Task.CompletedTask;
         }
     }
 }

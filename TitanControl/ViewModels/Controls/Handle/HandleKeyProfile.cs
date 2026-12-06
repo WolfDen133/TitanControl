@@ -8,6 +8,8 @@
         TimedFlash,
         Go,
         GoBack,
+        Stop,
+        Kill, 
         Release,
         TapTempo
     }

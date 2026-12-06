@@ -36,27 +36,113 @@ namespace TitanControl.Services.Command.Map
 
         public void RegisterMaps()
         {
+            _commandMap.Clear();
+
             _commandMap.Add((HandleType.None, HandleKeyProfile.None), new()
             {
-                [CommandEvent.ButtonDown] = async (handleReference) => Log.Debug("Button down"),
-                [CommandEvent.ButtonUp] = async (handleReference) => Log.Debug("Button up"),
+                [CommandEvent.ButtonDown] = _ => Task.CompletedTask,
+                [CommandEvent.ButtonUp] = _ => Task.CompletedTask,
             });
 
-            _commandMap.Add((HandleType.Cue, HandleKeyProfile.Flash), new()
+            HandleType[] playbackTypes =
+            [
+                HandleType.Cue,
+                HandleType.CueList,
+                HandleType.Chase
+            ];
+
+            foreach (var handleType in playbackTypes)
             {
-                [CommandEvent.ButtonDown] = async (handleReference) => await OnFlashChangedAsync(handleReference, true),
-                [CommandEvent.ButtonUp] = async (handleReference) => await OnFlashChangedAsync(handleReference, false),
-            });
+                // Flash
+                _commandMap.Add((handleType, HandleKeyProfile.Flash), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => OnFlashChangedAsync(handle, true),
 
-            _commandMap.Add((HandleType.Cue, HandleKeyProfile.TimedFlash), new()
+                    [CommandEvent.ButtonUp] =
+                        handle => OnFlashChangedAsync(handle, false),
+                });
+
+                // Timed flash
+                _commandMap.Add((handleType, HandleKeyProfile.TimedFlash), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => OnTimedFlashChangedAsync(handle, true),
+
+                    [CommandEvent.ButtonUp] =
+                        handle => OnTimedFlashChangedAsync(handle, false),
+                });
+
+                // Latch
+                _commandMap.Add((handleType, HandleKeyProfile.Latch), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.Playbacks.ToggleLatch(handle),
+                });
+
+                // Kill
+                _commandMap.Add((handleType, HandleKeyProfile.Kill), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.Playbacks.Kill(handle),
+                });
+
+                // Release
+                _commandMap.Add((handleType, HandleKeyProfile.Release), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.Playbacks.Release(handle),
+                });
+            }
+
+            // Cue list and chase transport controls
+            foreach (var handleType in new[]
             {
-                [CommandEvent.ButtonDown] = async (handleReference) => await OnTimedFlashChangedAsync(handleReference, true),
-                [CommandEvent.ButtonUp] = async (handleReference) => await OnTimedFlashChangedAsync(handleReference, false),
-            });
+        HandleType.CueList,
+        HandleType.Chase
+    })
+            {
+                _commandMap.Add((handleType, HandleKeyProfile.Go), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.CueLists.Play(handle),
+                });
 
+                _commandMap.Add((handleType, HandleKeyProfile.Stop), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.CueLists.Pause(handle),
+                });
+
+                _commandMap.Add((handleType, HandleKeyProfile.GoBack), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.CueLists.GoBack(handle),
+                });
+            }
+
+            // Master flash
+            foreach (var handleType in new[]
+            {
+                HandleType.Master,
+                HandleType.Rate
+            })
+            {
+                _commandMap.Add((handleType, HandleKeyProfile.Flash), new()
+                {
+                    [CommandEvent.ButtonDown] =
+                        handle => _session!.Masters.Flash(handle),
+
+                    [CommandEvent.ButtonUp] =
+                        handle => _session!.Masters.ClearFlash(handle),
+                });
+            }
+
+            // BPM master tap tempo
             _commandMap.Add((HandleType.Rate, HandleKeyProfile.TapTempo), new()
             {
-                [CommandEvent.ButtonDown] = async (HandleReference) => await _session!.Masters.TapTempo(HandleReference)
+                [CommandEvent.ButtonDown] =
+                    handle => _session!.Masters.TapTempo(handle),
             });
         }
 
