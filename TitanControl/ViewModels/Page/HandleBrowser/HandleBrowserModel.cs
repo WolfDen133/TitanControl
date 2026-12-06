@@ -140,7 +140,7 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
             _handles.Clear();
             HandleCount.Clear();
 
-            var handles = await CurrentSession!.Api!.Handles.GetHandles();
+            var handles = await CurrentSession!.Api!.Handles.GetHandles(ordered: false);
 
             if (handles == null)
             {

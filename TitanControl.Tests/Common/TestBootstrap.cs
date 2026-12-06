@@ -2,11 +2,17 @@
 using Microsoft.VisualStudio.TestPlatform.ObjectModel;
 using System.Runtime.CompilerServices;
 using TitanControl.Logging;
+using TitanControl.Tests.Common.Attributes;
+
+[assembly: TestLogging]
 
 namespace TitanControl.Tests.Common;
 
+
 internal static class TestBootstrap
 {
+
+
     [ModuleInitializer]
     internal static void Initialise()
     {

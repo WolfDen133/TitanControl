@@ -1,0 +1,33 @@
+<Window x:Class="TitanControl.Views.Windows.DiagnosticsWindow"
+ xmlns="https://github.com/avaloniaui"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:vm="using:TitanControl.ViewModels" x:DataType="vm:DiagnosticsWindowModel" x:CompileBindings="True"
+ Title="TitanControl | Diagnostics" Width="1000" Height="720" MinWidth="680" MinHeight="440"
+ Background="#141821" Foreground="#E7EDF5" WindowStartupLocation="CenterOwner" RequestedThemeVariant="Dark">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+ <StackPanel Margin="24">
+  <TextBlock Text="Titan diagnostics · F10 to close" FontSize="26" FontWeight="SemiBold"/>
+  <TextBlock Text="{Binding Status}" Foreground="#A5B4C7" Margin="0,6,0,16"/>
+  <UniformGrid Columns="4" Margin="0,0,0,12">
+   <Border Background="#222A36" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="Control pending"/><TextBlock Text="{Binding ControlPending}" FontSize="25"/></StackPanel></Border>
+   <Border Background="#222A36" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="Background pending"/><TextBlock Text="{Binding BackgroundPending}" FontSize="25"/></StackPanel></Border>
+   <Border Background="#222A36" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="Total P95"/><TextBlock Text="{Binding TotalP95}" FontSize="25"/></StackPanel></Border>
+   <Border Background="#222A36" Padding="12"><StackPanel><TextBlock Text="HTTP P95"/><TextBlock Text="{Binding HttpP95}" FontSize="25"/></StackPanel></Border>
+  </UniformGrid>
+  <Border Background="#222A36" Padding="14" Margin="0,0,0,12"><StackPanel>
+   <TextBlock Text="Latency | last 60 seconds" FontSize="17" FontWeight="SemiBold"/>
+   <TextBlock Text="Blue: total P95   Green: HTTP P95   Amber: queue P95" Foreground="#A5B4C7" Margin="0,4,0,8"/>
+   <Canvas x:Name="LatencyGraph" Height="190" ClipToBounds="True" Background="#18202B"/>
+  </StackPanel></Border>
+  <Border Background="#222A36" Padding="14" Margin="0,0,0,12"><StackPanel>
+   <TextBlock Text="Queue depth | last 60 seconds" FontSize="17" FontWeight="SemiBold"/>
+   <TextBlock Text="Blue: control   Green: background" Foreground="#A5B4C7" Margin="0,4,0,8"/>
+   <Canvas x:Name="QueueGraph" Height="120" ClipToBounds="True" Background="#18202B"/>
+  </StackPanel></Border>
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border Background="#222A36" Padding="14" Margin="0,0,6,0"><StackPanel><TextBlock Text="Latency summary (ms)" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{Binding LatencySummary}" FontFamily="Consolas" Margin="0,8,0,0" TextWrapping="Wrap"/></StackPanel></Border>
+   <Border Grid.Column="1" Background="#222A36" Padding="14" Margin="6,0,0,0"><StackPanel><TextBlock Text="Counters and state" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="{Binding Counters}" FontFamily="Consolas" Margin="0,8,0,0" TextWrapping="Wrap"/></StackPanel></Border>
+  </Grid>
+ </StackPanel>
+ </ScrollViewer>
+</Window>

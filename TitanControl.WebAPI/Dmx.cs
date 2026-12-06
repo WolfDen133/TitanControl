@@ -1,6 +1,6 @@
-﻿
-
-using System.Net.Http;
+using TitanControl.WebAPI.Dispatching;
+using TitanControl.WebAPI.Transport;
+using System.Runtime.CompilerServices;
 using TitanControl.WebAPI.Queue;
 
 namespace TitanControl.WebAPI
@@ -10,42 +10,54 @@ namespace TitanControl.WebAPI
     /// </summary>
     public class Dmx
     {
-        private HttpClient http = null!;
-        private PriorityTaskQueue _queue;
+        private readonly TitanHttpTransport _transport;
+        private readonly TitanCommandDispatcher _dispatcher;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="Playbacks"/> class.
+        /// Initializes a new instance of the <see cref="Dmx"/> class.
         /// </summary>
-        /// <param name="http">The HTTP.</param>
-        internal Dmx(HttpClient http, PriorityTaskQueue queue)
+        internal Dmx(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
-            this.http = http;
-            _queue = queue;
-
+            _transport = transport;
+            _dispatcher = dispatcher;
         }
 
         /// <summary>
         /// Sets the streaming ACN merge priority.
         /// </summary>
         /// <param name="mergePriority">The merge priority where a higher priority will take presidence over a lower priority.</param>
-        public void SetMergePriority(int mergePriority = 100)
+        public Task SetMergePriority(int mergePriority = 100, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Dmx/SetMergePriority?mergePriority={mergePriority}");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Dmx/SetMergePriority?mergePriority={mergePriority}"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
         /// <summary>
         /// Allow the user to enable or disable DMX output.
         /// </summary>
         /// <param name="freeze">If set to true freeze the output.</param>
-        public void FreezeDmx(bool freeze)
+        public Task FreezeDmx(bool freeze, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Dmx/FreezeDmx?freeze={freeze}");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Dmx/FreezeDmx?freeze={freeze}"),
+                cancellationToken, endpoint, CommandLane.Stateful);
+        }
+
+        private Task EnqueueCommand(
+            string requestPath,
+            CancellationToken cancellationToken,
+            TitanEndpoint endpoint,
+            CommandLane lane,
+            [CallerMemberName] string operationName = "")
+        {
+            return _dispatcher.Enqueue(
+                token => _transport.ExecuteCommandAsync(requestPath, token, endpoint: endpoint),
+                priority: TaskPriority.High,
+                operationName: $"{nameof(Dmx)}.{operationName}",
+                category: nameof(Dmx),
+                cancellationToken: cancellationToken,
+                lane: lane);
         }
     }
 }

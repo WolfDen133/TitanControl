@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "jHJN3y/FX6w=",
+  "dgSpecHash": "Y2194gT57s4=",
   "success": true,
   "projectFilePath": "C:\\Users\\Reuben\\source\\repos\\WolfDen133\\TitanControl\\TitanControl.Tests\\TitanControl.Tests.csproj",
   "expectedPackageFiles": [
@@ -123,7 +123,7 @@
     "C:\\Users\\Reuben\\.nuget\\packages\\xunit.core\\2.5.3\\xunit.core.2.5.3.nupkg.sha512",
     "C:\\Users\\Reuben\\.nuget\\packages\\xunit.extensibility.core\\2.5.3\\xunit.extensibility.core.2.5.3.nupkg.sha512",
     "C:\\Users\\Reuben\\.nuget\\packages\\xunit.extensibility.execution\\2.5.3\\xunit.extensibility.execution.2.5.3.nupkg.sha512",
-    "C:\\Users\\Reuben\\.nuget\\packages\\xunit.runner.visualstudio\\2.5.3\\xunit.runner.visualstudio.2.5.3.nupkg.sha512"
+    "C:\\Users\\Reuben\\.nuget\\packages\\xunit.runner.visualstudio\\2.8.2\\xunit.runner.visualstudio.2.8.2.nupkg.sha512"
   ],
   "logs": []
 }

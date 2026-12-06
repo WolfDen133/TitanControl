@@ -1,7 +1,9 @@
-﻿using System;
+using TitanControl.WebAPI.Dispatching;
+using TitanControl.WebAPI.Transport;
+using System.Runtime.CompilerServices;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Queue;
 
@@ -9,17 +11,16 @@ namespace TitanControl.WebAPI
 {
     public class Menu
     {
-        private HttpClient http = null!;
-        private PriorityTaskQueue _queue;
+        private readonly TitanHttpTransport _transport;
+        private readonly TitanCommandDispatcher _dispatcher;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="Fixtures"/> class.
+        /// Initializes a new instance of the <see cref="Menu"/> class.
         /// </summary>
-        /// <param name="http">The HTTP.</param>
-        internal Menu(HttpClient http, PriorityTaskQueue queue)
+        internal Menu(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
-            this.http = http;
-            _queue = queue;
+            _transport = transport;
+            _dispatcher = dispatcher;
         }
 
         /// <summary>
@@ -29,12 +30,27 @@ namespace TitanControl.WebAPI
         /// <param name="id">The id of the input.</param>
         /// <param name="group">The panel group or region of the input.</param>
         /// <param name="index">The index of the input in that group.</param>
-        public void InjectInput(string type, string id, string group, int index)
+        public Task InjectInput(string type, string id, string group, int index, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Menu/InjectInput?type={type}&id={id}&group={group}&index={index}");
-            }, priority: TaskPriority.High);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Menu/InjectInput?type={Uri.EscapeDataString(type)}&id={Uri.EscapeDataString(id)}&group={Uri.EscapeDataString(group)}&index={index}"),
+                cancellationToken, endpoint, CommandLane.Live);
+        }
+
+        private Task EnqueueCommand(
+            string requestPath,
+            CancellationToken cancellationToken,
+            TitanEndpoint endpoint,
+            CommandLane lane,
+            [CallerMemberName] string operationName = "")
+        {
+            return _dispatcher.Enqueue(
+                token => _transport.ExecuteCommandAsync(requestPath, token, endpoint: endpoint),
+                priority: TaskPriority.High,
+                operationName: $"{nameof(Menu)}.{operationName}",
+                category: nameof(Menu),
+                cancellationToken: cancellationToken,
+                lane: lane);
         }
     }
 }

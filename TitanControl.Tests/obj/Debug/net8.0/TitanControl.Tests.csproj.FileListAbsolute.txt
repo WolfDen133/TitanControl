@@ -1,11 +1,9 @@
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\CoverletSourceRootsMapping_TitanControl.Tests
-C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\testhost.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\TitanControl.Logging.deps.json
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\TitanControl.Logging.runtimeconfig.json
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\TitanControl.Logging.runtimeconfig.dev.json
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\TitanControl.Logging.exe
-C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\testhost.exe
-C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\xunit.runner.visualstudio.dotnetcore.testadapter.dll
+C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\xunit.runner.visualstudio.testadapter.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\xunit.runner.reporters.netcoreapp10.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\xunit.runner.utility.netcoreapp10.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\TitanControl.Tests.deps.json
@@ -48,6 +46,7 @@ C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debu
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\Microsoft.TestPlatform.CrossPlatEngine.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\Microsoft.TestPlatform.Utilities.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\Microsoft.VisualStudio.TestPlatform.Common.dll
+C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\testhost.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\Newtonsoft.Json.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\NuGet.Frameworks.dll
 C:\Users\Reuben\source\repos\WolfDen133\TitanControl\TitanControl.Tests\bin\Debug\net8.0\System.Diagnostics.DiagnosticSource.dll

@@ -1,9 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Conversion;
@@ -23,7 +21,6 @@ namespace TitanControl.WebAPI
         /// <summary>
         /// Initializes a new instance of the <see cref="CueLists"/> class.
         /// </summary>
-        /// <param name="http">The HTTP.</param>
         internal CueLists(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
             _transport = transport;
@@ -36,29 +33,29 @@ namespace TitanControl.WebAPI
         /// <param name="playbackId">The playback ID of the cue list containing the cue.</param>
         /// <param name="cueId">The ID of the cue to get information about.</param>
         /// <returns>The cue information for the specified cue.</returns>
-        public Task<Cue?> GetCue(int playbackId, int cueId, bool ordered = true, CancellationToken cancellationToken = default)
+        public Task<Cue?> GetCue(int playbackId, int cueId, bool ordered = true, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return _dispatcher.Enqueue(async token =>
             {
                 var result = await _transport
                     .GetJsonAsync<JsonInformation<Cue>>(
                         $"titan/playback/{playbackId}/cue/{cueId}",
-                        token)
+                        token, endpoint: endpoint)
                     .ConfigureAwait(false);
 
                 return result?.Information;
 
             },
-            priority: TaskPriority.Normal,
+            priority: ordered || endpoint == TitanEndpoint.Interactive ? TaskPriority.High : TaskPriority.Normal,
             operationName: $"{nameof(CueLists)}.{nameof(GetCue)}",
             category: nameof(CueLists),
             schedule: new CommandScheduleOptions
             {
-                Boundary = ordered
+                Boundary = ordered || endpoint == TitanEndpoint.Interactive
                     ? OrderingBoundary.Global
                     : OrderingBoundary.None
             },
-            lane: ordered
+            lane: ordered || endpoint == TitanEndpoint.Interactive
                 ? CommandLane.Stateful
                 : CommandLane.Background,
             cancellationToken: cancellationToken);
@@ -68,28 +65,28 @@ namespace TitanControl.WebAPI
         /// Gets or sets the live cue number of the connected cueList.
         /// </summary>
         /// <returns>The live cue number of the connected cueList.</returns>
-        public Task<float> LiveCueNumber(bool ordered = true, CancellationToken cancellationToken = default)
+        public Task<float> LiveCueNumber(bool ordered = true, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return _dispatcher.Enqueue(async token =>
             {
                 var result = await _transport
                     .GetJsonAsync<float>(
                         $"titan/get/2/CueLists/LiveCueNumber",
-                        token)
+                        token, endpoint: endpoint)
                     .ConfigureAwait(false);
 
                 return result;
             },
-           priority: TaskPriority.Normal,
+           priority: ordered || endpoint == TitanEndpoint.Interactive ? TaskPriority.High : TaskPriority.Normal,
            operationName: $"{nameof(CueLists)}.{nameof(LiveCueNumber)}",
            category: nameof(CueLists),
            schedule: new CommandScheduleOptions
            {
-               Boundary = ordered
+               Boundary = ordered || endpoint == TitanEndpoint.Interactive
                    ? OrderingBoundary.Global
                    : OrderingBoundary.None
            },
-           lane: ordered
+           lane: ordered || endpoint == TitanEndpoint.Interactive
                ? CommandLane.Stateful
                : CommandLane.Background,
            cancellationToken: cancellationToken);
@@ -100,22 +97,22 @@ namespace TitanControl.WebAPI
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
         /// <param name="cueNumber">The cue number.</param>
-        public Task SetNextCue(HandleReference handle, float cueNumber)
+        public Task SetNextCue(HandleReference handle, float cueNumber, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/SetNextCue?{handle.ToQueryArgument("handle")}&stepNumber={cueNumber}",
-                priority: TaskPriority.Low);
+                FormattableString.Invariant($"titan/script/2/CueLists/SetNextCue?{handle.ToQueryArgument("handle")}&stepNumber={cueNumber}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
         /// Plays the given playback. If it's paused it continues, if it's running it starts the next step
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task Play(HandleReference handle)
+        public Task Play(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/Play?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/Play?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
@@ -123,11 +120,11 @@ namespace TitanControl.WebAPI
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
         /// <param name="fadeInTime">The fade in time.</param>
-        public Task PlayWithTime(HandleReference handle, TimeSpan fadeInTime)
+        public Task PlayWithTime(HandleReference handle, TimeSpan fadeInTime, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/PlayWithTime?{handle.ToQueryArgument("handle")}&time={fadeInTime.TotalSeconds}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/PlayWithTime?{handle.ToQueryArgument("handle")}&time={fadeInTime.TotalSeconds}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
@@ -135,11 +132,11 @@ namespace TitanControl.WebAPI
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
         /// <param name="goBackIfPaused">Whether to perform the go back / cancel link functionality instead if the playback is already paused.</param>
-        public Task Pause(HandleReference handle, bool goBackIfPaused = false)
+        public Task Pause(HandleReference handle, bool goBackIfPaused = false, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/Pause?{handle.ToQueryArgument("handle")}&goBackIfPaused={goBackIfPaused}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/Pause?{handle.ToQueryArgument("handle")}&goBackIfPaused={goBackIfPaused}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
@@ -147,84 +144,85 @@ namespace TitanControl.WebAPI
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
         /// <param name="time">An optional override time.</param>
-        public Task Resume(HandleReference handle, TimeSpan? time = null)
+        public Task Resume(HandleReference handle, TimeSpan? time = null, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/Resume?{handle.ToQueryArgument("handle")}&time={time?.TotalSeconds ?? 0}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/Resume?{handle.ToQueryArgument("handle")}&time={time?.TotalSeconds ?? 0}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
         /// Reviews the live cue of the supplied playback. This snaps to the previous cue then runs the live cue again.
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task Review(HandleReference handle)
+        public Task Review(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/Review?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/Review?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
         /// Snaps back on the supplied playback. This snaps (fires without fades) to the cue previous to the live one.
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task SnapBack(HandleReference handle)
+        public Task SnapBack(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/SnapBack?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/SnapBack?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
-        
+
 
         /// <summary>
         /// Plays back on the supplied playback. Fires the cue previous to the live one.
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task GoBack(HandleReference handle)
+        public Task GoBack(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/GoBack?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/GoBack?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         /// <summary>
         /// Cuts the next step to live, that is runs it without fade times. Operates on the supplied playback.
         /// </summary>
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task CutNextCueToLive(HandleReference handle)
+        public Task CutNextCueToLive(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/CutNextCueToLive?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/CutNextCueToLive?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
-        
+
 
         /// <summary>
         /// Plays the next cue in the specified chase or cue list.
         /// <param name="handle">The handle reference for the CueList.</param>
-        public Task NextStep(HandleReference handle)
+        public Task NextStep(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
-                $"titan/script/2/CueLists/NextStep?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Normal);
+                FormattableString.Invariant($"titan/script/2/CueLists/NextStep?{handle.ToQueryArgument("handle")}"),
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         private Task EnqueueCommand(
             string requestPath,
             TaskPriority priority = TaskPriority.High,
             CancellationToken cancellationToken = default,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
             [CallerMemberName] string operationName = "")
         {
             return _dispatcher.Enqueue(
                 token => _transport.ExecuteCommandAsync(
                     requestPath,
-                    token),
+                    token, endpoint: endpoint),
 
                 priority: priority,
                 operationName: $"{nameof(CueLists)}.{operationName}",
                 category: nameof(CueLists),
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken, lane: CommandLane.Live);
         }
     }
 }

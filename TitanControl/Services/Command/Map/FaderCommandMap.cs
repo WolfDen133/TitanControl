@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using TitanControl.Logging;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.Services.Command.Action;
 using TitanControl.Services.Session;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
@@ -13,18 +14,19 @@ using TitanControl.Views.Controls.Toolbar.Button;
 using TitanControl.WebAPI;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Model;
+using TitanControl.WebAPI.Queue.Continuous;
 using ApiHandle = TitanControl.WebAPI.Data.Model.Handle;
 
 namespace TitanControl.Services.Command.Map
 {
-    public class FaderCommandMap : ICommandMap
+    public class FaderCommandMap : ICommandMap<FaderRole>
     {
         private const string LoggingCategory = "FaderCommandMap";
 
         private ISessionService _service;
         private Titan? _session => _service.CurrentSession?.Api;
 
-        private readonly Dictionary<(HandleType, HandleKeyProfile), Dictionary<CommandEvent, Func<HandleReference, double, Task>>> _commandMap = new();
+        private readonly Dictionary<(HandleType, FaderRole), Dictionary<CommandEvent, Func<HandleReference, double, Task>>> _commandMap = new();
 
         public FaderCommandMap(ISessionService service)
         {
@@ -38,23 +40,13 @@ namespace TitanControl.Services.Command.Map
 
         public void RegisterMaps()
         {
-            _commandMap.Add((HandleType.None, HandleKeyProfile.None), new()
+            _commandMap.Add((HandleType.Cue, FaderRole.Playback), new()
             {
-                [CommandEvent.FaderMove] = async (handleReference, data) => Log.Debug($"Fader move {data}"),
-            });
-
-            _commandMap.Add((HandleType.Cue, HandleKeyProfile.None), new()
-            {
-                [CommandEvent.FaderMove] = async (handleReference, data) => _session?.Playbacks.Play(handleReference, data)
-            });
-
-            _commandMap.Add((HandleType.Cue, HandleKeyProfile.Flash), new()
-            {
-                [CommandEvent.FaderMove] = async (handleReference, data) => _session?.Playbacks.Play(handleReference, data)
+                [CommandEvent.FaderMove] = SetPlaybackLevelAsync,
             });
         }
 
-        public Task ExecuteAsync(HandleKeyProfile profile, ApiHandle? handle, ICommandAction action)
+        public Task ExecuteAsync(FaderRole profile, ApiHandle? handle, ICommandAction action)
         {
             if (_session is null)
                 return Task.CompletedTask;
@@ -81,6 +73,29 @@ namespace TitanControl.Services.Command.Map
             }
 
             return value(HandleReference.FromTitanId(handle?.TitanId ?? -1), data);
+        }
+
+        private async Task SetPlaybackLevelAsync(HandleReference handle, double level)
+        {
+            try
+            {
+                var result = await _session?.Playbacks.Play(
+                    handle,
+                    Math.Clamp(level, 0.0, 1.0))!;
+
+                if (result == ContinuousUpdateResult.Superseded)
+                    return;
+
+                // Latest command was successfully sent.
+            }
+            catch (OperationCanceledException)
+            {
+                // Operation cancelled.
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
         }
     }
 }

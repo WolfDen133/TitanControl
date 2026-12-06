@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using TitanControl.WebAPI.Connection;
+using TitanControl.WebAPI.Transport;
 
 namespace TitanControl.WebAPI.Diagnostics
 {
@@ -12,7 +14,7 @@ namespace TitanControl.WebAPI.Diagnostics
         private readonly object _sync = new();
 
         private readonly Queue<CommandMeasurement> _measurements = new(SampleCapacity);
-        private readonly Queue<double> _httpMeasurements = new(SampleCapacity);
+        private readonly Queue<HttpRequestMeasurement> _httpMeasurements = new(SampleCapacity);
 
         private long _successfulCommands;
         private long _failedCommands;
@@ -30,6 +32,18 @@ namespace TitanControl.WebAPI.Diagnostics
 
         private long _rateLimitWaits;
         private long _rateLimitBypasses;
+
+        private long _normalConnections;
+        private long _interactiveConnections;
+
+        private long _pollingSuccesses;
+        private long _pollingFailures;
+        private long _pollingDeferrals;
+
+        private long _connectionChecks;
+        private long _successfulConnectionChecks;
+        private long _failedConnectionChecks;
+        private long _engineUnavailableChecks;
 
         public long SuccessfulCommands =>
             Interlocked.Read(ref _successfulCommands);
@@ -66,6 +80,33 @@ namespace TitanControl.WebAPI.Diagnostics
 
         public long RateLimitBypasses =>
             Interlocked.Read(ref _rateLimitBypasses);
+
+        public long NormalConnectionsCreated =>
+            Interlocked.Read(ref _normalConnections);
+
+        public long InteractiveConnectionsCreated =>
+            Interlocked.Read(ref _interactiveConnections);
+
+        public long PollingSuccesses =>
+            Interlocked.Read(ref _pollingSuccesses);
+
+        public long PollingFailures =>
+            Interlocked.Read(ref _pollingFailures);
+
+        public long PollingDeferrals =>
+            Interlocked.Read(ref _pollingDeferrals);
+
+        public long ConnectionChecks =>
+            Interlocked.Read(ref _connectionChecks);
+
+        public long SuccessfulConnectionChecks =>
+            Interlocked.Read(ref _successfulConnectionChecks);
+
+        public long FailedConnectionChecks =>
+            Interlocked.Read(ref _failedConnectionChecks);
+
+        public long EngineUnavailableChecks =>
+            Interlocked.Read(ref _engineUnavailableChecks);
 
         internal void RecordHttpFailure() =>
             Interlocked.Increment(ref _httpFailures);
@@ -125,16 +166,71 @@ namespace TitanControl.WebAPI.Diagnostics
             }
         }
 
-        internal void RecordHttpLatency(TimeSpan duration)
+        internal void RecordHttpRequest(HttpRequestMeasurement measurement)
         {
             lock (_sync)
             {
-                if (_httpMeasurements.Count >= SampleCapacity)
-                    _httpMeasurements.Dequeue();
+                _httpMeasurements.Enqueue(measurement);
 
-                _httpMeasurements.Enqueue(
-                    duration.TotalMilliseconds);
+                while (_httpMeasurements.Count > SampleCapacity)
+                {
+                    _httpMeasurements.Dequeue();
+                }
             }
+        }
+
+        internal void RecordConnectionCreated(TitanEndpoint endpoint)
+        {
+            switch (endpoint)
+            {
+                case TitanEndpoint.Normal:
+                    Interlocked.Increment(
+                        ref _normalConnections);
+                    break;
+
+                case TitanEndpoint.Interactive:
+                    Interlocked.Increment(
+                        ref _interactiveConnections);
+                    break;
+            }
+        }
+
+        internal void RecordConnectionCheck(TitanConnectionStatus status)
+        {
+            Interlocked.Increment(
+                ref _connectionChecks);
+
+            if (status == TitanConnectionStatus.Connected)
+            {
+                Interlocked.Increment(
+                    ref _successfulConnectionChecks);
+            }
+            else
+            {
+                Interlocked.Increment(
+                    ref _failedConnectionChecks);
+            }
+
+            if (status == TitanConnectionStatus.EngineUnavailable)
+            {
+                Interlocked.Increment(
+                    ref _engineUnavailableChecks);
+            }
+        }
+
+        internal void RecordPollingSuccess()
+        {
+            Interlocked.Increment(ref _pollingSuccesses);
+        }
+
+        internal void RecordPollingFailure()
+        {
+            Interlocked.Increment(ref _pollingFailures);
+        }
+
+        internal void RecordPollingDeferral()
+        {
+            Interlocked.Increment(ref _pollingDeferrals);
         }
 
         internal void RecordContinuousSubmission()
@@ -167,26 +263,6 @@ namespace TitanControl.WebAPI.Diagnostics
                 ref _rateLimitBypasses);
         }
 
-        private static LatencySnapshot CreateSnapshot(
-            IEnumerable<double> samples)
-        {
-            double[] values = samples
-                .OrderBy(value => value)
-                .ToArray();
-
-            if (values.Length == 0)
-                return default;
-
-            return new LatencySnapshot(
-                SampleCount: values.Length,
-                AverageMs: values.Average(),
-                MinimumMs: values[0],
-                MaximumMs: values[^1],
-                P50Ms: Percentile(values, 0.50),
-                P95Ms: Percentile(values, 0.95),
-                P99Ms: Percentile(values, 0.99));
-        }
-
         public CommandMeasurement[] GetMeasurements()
         {
             lock (_sync)
@@ -195,16 +271,12 @@ namespace TitanControl.WebAPI.Diagnostics
             }
         }
 
-        public LatencySnapshot GetHttpLatency()
+        public HttpRequestMeasurement[] GetHttpMeasurements()
         {
-            double[] samples;
-
             lock (_sync)
             {
-                samples = _httpMeasurements.ToArray();
+                return _httpMeasurements.ToArray();
             }
-
-            return CreateSnapshot(samples);
         }
 
         public LatencySnapshot GetOperationLatency(string operationName)
@@ -241,6 +313,29 @@ namespace TitanControl.WebAPI.Diagnostics
                     .Select(x => x.ExecutionDuration.TotalMilliseconds));
         }
 
+        public LatencySnapshot GetHttpLatency()
+        {
+            return CreateSnapshot(
+                GetHttpMeasurements()
+                    .Where(x =>
+                        x.ResponseReceived &&
+                        x.StatusCode is >= 200 and < 300)
+                    .Select(x =>
+                        x.Duration.TotalMilliseconds));
+        }
+
+        public LatencySnapshot GetHttpLatency(TitanEndpoint endpoint)
+        {
+            return CreateSnapshot(
+                GetHttpMeasurements()
+                    .Where(x =>
+                        x.Endpoint == endpoint &&
+                        x.ResponseReceived &&
+                        x.StatusCode is >= 200 and < 300)
+                    .Select(x =>
+                        x.Duration.TotalMilliseconds));
+        }
+
         public LatencySnapshot GetTotalLatency()
         {
             return CreateSnapshot(
@@ -258,6 +353,26 @@ namespace TitanControl.WebAPI.Diagnostics
                         x.Outcome == CommandOutcome.Succeeded)
                     .Select(x =>
                         x.TotalDuration.TotalMilliseconds));
+        }
+
+        private static LatencySnapshot CreateSnapshot(
+            IEnumerable<double> samples)
+        {
+            double[] values = samples
+                .OrderBy(value => value)
+                .ToArray();
+
+            if (values.Length == 0)
+                return default;
+
+            return new LatencySnapshot(
+                SampleCount: values.Length,
+                AverageMs: values.Average(),
+                MinimumMs: values[0],
+                MaximumMs: values[^1],
+                P50Ms: Percentile(values, 0.50),
+                P95Ms: Percentile(values, 0.95),
+                P99Ms: Percentile(values, 0.99));
         }
 
         private static double Percentile(

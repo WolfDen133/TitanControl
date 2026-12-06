@@ -7,6 +7,7 @@ using TitanControl.Logging;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Handle.Properties;
 using TitanControl.Services.Command.Action;
+using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
 namespace TitanControl.ViewModels.Workspace.Controls.Handle
@@ -14,17 +15,16 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
     public partial class HandleButtonModel : HandleControlModel<ButtonModel>
     {
         public new ButtonProperties Properties => Model.ButtonProperties;
+        public new ICommandMap<HandleKeyProfile>? CommandMap 
+            => base.CommandMap as ICommandMap<HandleKeyProfile>;
 
         public HandleButtonModel(ButtonModel model) : base(model)
         { }
 
         public override IHandleControl Copy()
         {
-            return new HandleButtonModel(Model)
-            {
-                HandleInformation = this.HandleInformation,
-                CommandMap = CommandMap
-            };
+            return new HandleButtonModel(Model);
+            // TODO
         }
 
         [RelayCommand]
@@ -43,6 +43,17 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
             {
                 Event = CommandEvent.ButtonUp,
             });
+        }
+
+        public override async Task ExecuteAsync(ICommandAction action)
+        {
+            if (CommandMap is null)
+                return;
+
+            await CommandMap.ExecuteAsync(
+                Properties.KeyProfile,
+                HandleInformation,
+                action);
         }
     }
 }

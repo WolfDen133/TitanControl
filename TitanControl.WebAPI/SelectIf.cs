@@ -1,7 +1,9 @@
-﻿using System;
+using TitanControl.WebAPI.Dispatching;
+using TitanControl.WebAPI.Transport;
+using System.Runtime.CompilerServices;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Queue;
@@ -10,21 +12,36 @@ namespace TitanControl.WebAPI
 {
     public class SelectIf
     {
-        private HttpClient http;
-        private PriorityTaskQueue _queue;
+        private readonly TitanHttpTransport _transport;
+        private readonly TitanCommandDispatcher _dispatcher;
 
-        public SelectIf(HttpClient httpClient, PriorityTaskQueue queue)
+        internal SelectIf(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
-            http = httpClient;
-            _queue = queue;
+            _transport = transport;
+            _dispatcher = dispatcher;
         }
 
-        public void SelectPlayback(HandleReference handle)
+        public Task SelectPlayback(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/SelectIf/PlaybackSelected?{handle.ToQueryArgument("handle")}");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/SelectIf/PlaybackSelected?{handle.ToQueryArgument("handle")}"),
+                cancellationToken, endpoint, CommandLane.Stateful);
+        }
+
+        private Task EnqueueCommand(
+            string requestPath,
+            CancellationToken cancellationToken,
+            TitanEndpoint endpoint,
+            CommandLane lane,
+            [CallerMemberName] string operationName = "")
+        {
+            return _dispatcher.Enqueue(
+                token => _transport.ExecuteCommandAsync(requestPath, token, endpoint: endpoint),
+                priority: TaskPriority.High,
+                operationName: $"{nameof(SelectIf)}.{operationName}",
+                category: nameof(SelectIf),
+                cancellationToken: cancellationToken,
+                lane: lane);
         }
     }
 }

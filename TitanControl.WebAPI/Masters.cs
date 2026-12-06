@@ -1,11 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Logging;
 using TitanControl.WebAPI.Data;
@@ -18,13 +14,49 @@ namespace TitanControl.WebAPI
 {
     public sealed class Masters
     {
-        private TitanHttpTransport _transport;
-        private TitanCommandDispatcher _dispatcher;
+        private readonly TitanHttpTransport _transport;
+        private readonly TitanCommandDispatcher _dispatcher;
 
-        public Masters(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
+        internal Masters(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
             _transport = transport;
             _dispatcher = dispatcher;
+        }
+
+        /// <summary>
+        /// Performs a native tempo tap on the specified BPM master.
+        /// The timestamp is generated internally by Titan.
+        /// </summary>
+        /// <param name="handle">The Handle Reference of the BPM master.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="endpoint">The Titan WebAPI endpoint.</param>
+        /// <returns>A task representing the tap command.</returns>
+        public Task TapTempo(
+            HandleReference handle,
+            CancellationToken cancellationToken = default,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            string requestPath =
+                $"titan/script/Masters/TapTempo?" +
+                $"{handle.ToQueryArgument("handle")}&" +
+                "timestamp=Math.GetCurrentTimeStamp()";
+
+            return _dispatcher.Enqueue(
+                token => _transport.ExecuteCommandAsync(
+                    requestPath,
+                    token,
+                    endpoint: endpoint),
+
+                priority: TaskPriority.High,
+
+                operationName:
+                    $"{nameof(Masters)}.{nameof(TapTempo)}",
+
+                category: nameof(Masters),
+
+                cancellationToken: cancellationToken,
+
+                lane: CommandLane.Live);
         }
 
         /// <summary>
@@ -35,7 +67,7 @@ namespace TitanControl.WebAPI
         public Task<ContinuousUpdateResult> Level(
             HandleReference handle,
             float level,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             string target =
                 handle.ToQueryArgument("handle");
@@ -43,7 +75,7 @@ namespace TitanControl.WebAPI
             var key = new ContinuousControlKey(
                 nameof(Masters),
                 target,
-                "Level");
+                "Level", endpoint);
 
             string requestPath = FormattableString.Invariant(
                 $"titan/script/2/Masters/SetMaster?{target}&value={level}");
@@ -52,24 +84,19 @@ namespace TitanControl.WebAPI
                 key,
                 token => _transport.ExecuteCommandAsync(
                     requestPath,
-                    token),
+                    token, endpoint: endpoint),
 
                 operationName: $"{nameof(Masters)}.{nameof(Level)}",
                 category: nameof(Masters),
                 cancellationToken: cancellationToken);
         }
 
-        /* Broken :(
-        public async Task TapTempo (HandleReference handle, DateTime dateTime)
-        {
-            var responce = http.GetAsync($"titan/script/2/Masters/TapTempo?{handle.ToQueryArgument("handle")}&panelTimeStamp={dateTime}").Result;
-        }*/
 
         public Task<float> GetBPM(
             HandleReference? handle = null,
             MasterTypes type = MasterTypes.None,
             bool ordered = true,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return _dispatcher.Enqueue(async token =>
             {
@@ -77,11 +104,11 @@ namespace TitanControl.WebAPI
                 {
                     await _transport.ExecuteCommandAsync(
                         "titan/script/2/Handles/ClearHandleOptionsFilter",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
                     return await _transport.GetJsonAsync<float>(
                         $"titan/get/2/HandleOptions/Masters/{ToQArgument(type)}/BPM",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
                 }
 
                 if (type != MasterTypes.BPM)
@@ -91,37 +118,37 @@ namespace TitanControl.WebAPI
                 {
                     await _transport.ExecuteCommandAsync(
                         $"titan/script/2/Handles/SetSourceHandleFromHandle?{handle.ToQueryArgument("handle")}",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
                     await _transport.ExecuteCommandAsync(
                         "titan/script/2/Handles/FilterHandleOptions",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
                     return await _transport.GetJsonAsync<float>(
                         $"titan/get/2/HandleOptions/Masters/{ToQArgument(type)}/BPM",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
                 }
                 finally
                 {
-                    await ClearHandleOptionsSafelyAsync()
+                    await ClearHandleOptionsSafelyAsync(endpoint)
                         .ConfigureAwait(false);
                 }
 
-            }, priority: TaskPriority.Low,
+            }, priority: TaskPriority.High,
                operationName: $"{nameof(Masters)}.{nameof(GetBPM)}",
                category: nameof(Masters),
                cancellationToken: cancellationToken,
                lane: CommandLane.Stateful);
         }
 
-        private async Task ClearHandleOptionsSafelyAsync()
+        private async Task ClearHandleOptionsSafelyAsync(TitanEndpoint endpoint)
         {
             try
             {
                 await _transport.ExecuteCommandAsync(
                     "titan/script/2/Handles/ClearHandleOptionsFilter",
                     CancellationToken.None,
-                    timeout: TimeSpan.FromMilliseconds(500))
+                    timeout: TimeSpan.FromMilliseconds(500), endpoint: endpoint)
                     .ConfigureAwait(false);
             }
             catch (System.Exception exception)
@@ -133,19 +160,19 @@ namespace TitanControl.WebAPI
             }
         }
 
-        public Task ClearHandleOptions(CancellationToken cancellationToken = default)
+        public Task ClearHandleOptions(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 "titan/script/2/Handles/ClearHandleOptionsFilter",
-                priority: TaskPriority.Low,
-                cancellationToken: cancellationToken);
+                priority: TaskPriority.High,
+                cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
-        public Task<int> GetRange (HandleReference? handle = null, MasterTypes type = MasterTypes.None, bool ordered = true, CancellationToken cancellationToken = default)
+        public Task<int> GetRange (HandleReference? handle = null, MasterTypes type = MasterTypes.None, bool ordered = true, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return _dispatcher.Enqueue(async token =>
             {
-                if (handle == null || 
+                if (handle == null ||
                     type == MasterTypes.None)
                     return -1;
 
@@ -153,66 +180,66 @@ namespace TitanControl.WebAPI
                 {
                     await _transport.ExecuteCommandAsync(
                         $"titan/script/2/Handles/SetSourceHandleFromHandle?{handle.ToQueryArgument("handle")}",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
 
                     await _transport.ExecuteCommandAsync(
                         "titan/script/2/Handles/FilterHandleOptions",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
                     int value = await _transport.GetJsonAsync<int>(
                         $"titan/get/2/HandleOptions/Masters/{ToQArgument(type)}/Range",
-                        token).ConfigureAwait(false);
+                        token, endpoint: endpoint).ConfigureAwait(false);
 
                     return value;
                 }
                 finally
                 {
-                    await ClearHandleOptionsSafelyAsync()
+                    await ClearHandleOptionsSafelyAsync(endpoint)
                         .ConfigureAwait(false);
                 }
-                 
 
-            }, priority: TaskPriority.Low,
+
+            }, priority: TaskPriority.High,
                operationName: $"{nameof(Masters)}.{nameof(GetRange)}",
                category: nameof(Masters),
                cancellationToken: cancellationToken,
                lane: CommandLane.Stateful);
         }
 
-        public Task SetSourceFromHandle(HandleReference handle)
+        public Task SetSourceFromHandle(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 $"titan/script/2/Handles/SetSourceHandleFromHandle?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.Low);
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
-        public Task Flash(HandleReference handle)
+        public Task Flash(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 $"titan/script/2/Masters/Flash?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.High);
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
-        public Task ClearFlash(HandleReference handle)
+        public Task ClearFlash(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 $"titan/script/2/Masters/ClearFlash?{handle.ToQueryArgument("handle")}",
-                priority: TaskPriority.High);
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
-        public Task FilterHandleOptions()
+        public Task FilterHandleOptions(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 "titan/script/2/Handles/FilterHandleOptions",
-                priority: TaskPriority.Low);
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
-        public Task ClearHandleOptionsFilter ()
+        public Task ClearHandleOptionsFilter (CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 "titan/script/2/Handles/ClearHandleOptionsFilter",
-                priority: TaskPriority.Low);
+                priority: TaskPriority.High, cancellationToken: cancellationToken, endpoint: endpoint);
         }
 
         private static string ToQArgument(MasterTypes type)
@@ -229,13 +256,15 @@ namespace TitanControl.WebAPI
         private Task EnqueueCommand(
             string requestPath,
             TaskPriority priority = TaskPriority.High,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
             CancellationToken cancellationToken = default,
             [CallerMemberName] string operationName = "")
         {
             return _dispatcher.Enqueue(
                 token => _transport.ExecuteCommandAsync(
                     requestPath,
-                    token),
+                    token,
+                    endpoint: endpoint),
 
                 priority: priority,
                 operationName: $"{nameof(Masters)}.{operationName}",

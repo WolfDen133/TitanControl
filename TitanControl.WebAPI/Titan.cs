@@ -9,14 +9,18 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using TitanControl.Logging;
+using TitanControl.WebAPI.Connection;
 using TitanControl.WebAPI.Data.Model;
 using TitanControl.WebAPI.Diagnostics;
 using TitanControl.WebAPI.Dispatching;
 using TitanControl.WebAPI.Dispatching.Scheduling;
 using TitanControl.WebAPI.Queue;
+using TitanControl.WebAPI.State;
+using TitanControl.WebAPI.State.Polling;
 using TitanControl.WebAPI.Transport;
 using static System.Net.WebRequestMethods;
 
@@ -28,20 +32,40 @@ namespace TitanControl.WebAPI
         public const int InteractivePort = 4431;
 
         private readonly HttpClient _http;
+        private readonly HttpClient? _interactiveHttp;
         private readonly SocketsHttpHandler _httpHandler;
         private readonly TitanHttpTransport _transport;
         private readonly TitanCommandDispatcher _dispatcher;
 
         private int _disposed;
 
+        private TitanConnectionResult _lastConnectionResult =
+            new(TitanConnectionStatus.Unknown,
+                DateTimeOffset.MinValue,
+                TimeSpan.Zero);
+
         public TitanDiagnostics Diagnostics { get; } = new();
         public IPAddress LocalInterface { get; }
         public TitanTransportOptions TransportOptions { get; }
         public TitanDispatcherOptions DispatcherOptions { get; }
+        public TitanStateOptions StateOptions { get; }
+        public TitanPollingService Polling { get; }
 
-        public IPAddress Address => IPAddress.Parse(_http.BaseAddress?.Host ?? "0.0.0.0");
-        public int Port => _http.BaseAddress?.Port ?? -1;
-        public int PortInteractive => _http.BaseAddress?.Port ?? -1;
+        public TitanStateCache State { get; }
+
+
+        public IPAddress Address => 
+            IPAddress.Parse(_http.BaseAddress?.Host ?? "0.0.0.0");
+
+        public int Port =>
+            _http.BaseAddress!.Port;
+
+        public int? PortInteractive =>
+            _interactiveHttp?.BaseAddress?.Port;
+
+        public bool InteractiveConfigured =>
+            _transport.InteractiveConfigured;
+
         public int PendingCommands =>
             _dispatcher.PendingCommands;
 
@@ -57,6 +81,9 @@ namespace TitanControl.WebAPI
         public bool ConcurrentBackgroundEnabled =>
             _dispatcher.ConcurrentBackgroundEnabled;
 
+        public TitanConnectionResult LastConnectionResult =>
+            Volatile.Read(ref _lastConnectionResult);
+
         public Titan(IPAddress consoleAddress) : this(consoleAddress, NormalPort)
         {
         }
@@ -69,10 +96,12 @@ namespace TitanControl.WebAPI
         public Titan(
             IPAddress consoleAddress, 
             int port, 
+            int interactivePort = -1,
             bool https = false, 
             IPAddress? localInterfaceAddress = null, 
             TitanTransportOptions? transportOptions = null,
-            TitanDispatcherOptions? dispatcherOptions = null)
+            TitanDispatcherOptions? dispatcherOptions = null,
+            TitanStateOptions? stateOptions = null)
         {
             ArgumentNullException.ThrowIfNull(consoleAddress);
             localInterfaceAddress ??= GetDefaultIPv4Address();
@@ -84,13 +113,21 @@ namespace TitanControl.WebAPI
                     "must use the same address family.");
             }
 
-            LocalInterface = localInterfaceAddress;
+            LocalInterface =
+                localInterfaceAddress ??
+                ResolveLocalInterface(consoleAddress, port);
 
             TransportOptions =
                 transportOptions ?? new TitanTransportOptions();
             
             DispatcherOptions =
                 dispatcherOptions ?? new TitanDispatcherOptions();
+
+            StateOptions =
+                stateOptions ?? new TitanStateOptions();
+
+            State = new TitanStateCache(
+                StateOptions);
 
             if (DispatcherOptions.EnableConcurrentBackgroundQueries &&
                 TransportOptions.MaxConnectionsPerServer < 2)
@@ -102,38 +139,66 @@ namespace TitanControl.WebAPI
 
             string protocol = https ? "https" : "http";
 
-            _httpHandler = CreateHandler(localInterfaceAddress, TransportOptions);
+            _httpHandler = CreateHandler(LocalInterface, TransportOptions);
 
             var timingHandler = new TimingHandler(Diagnostics)
             {
                 InnerHandler = _httpHandler
             };
 
-            _http = new HttpClient(timingHandler) 
-            { 
-                BaseAddress = new Uri($"{protocol}://{consoleAddress}:{port}"),
-                Timeout = Timeout.InfiniteTimeSpan
-            };
+            _http = TitanHttpClientFactory.Create(
+                consoleAddress,
+                LocalInterface,
+                port,
+                https,
+                TransportOptions,
+                Diagnostics,
+                TitanEndpoint.Normal);
 
-            _transport = new TitanHttpTransport(_http, TransportOptions, Diagnostics);
+            if (TransportOptions.EnableInteractiveEndpoint)
+            {
+                int resolvedPort = interactivePort == -1
+                    ? InteractivePort
+                    : interactivePort!;
+
+                _interactiveHttp = TitanHttpClientFactory.Create(
+                    consoleAddress,
+                    LocalInterface,
+                    resolvedPort,
+                    https,
+                    TransportOptions,
+                    Diagnostics,
+                    TitanEndpoint.Interactive);
+            }
+
+            _transport = new TitanHttpTransport(
+                _http,
+                TransportOptions,
+                Diagnostics,
+                _interactiveHttp);
+
             _dispatcher = new TitanCommandDispatcher(
                 Diagnostics,
                 DispatcherOptions);
 
             CueLists = new CueLists(_transport, _dispatcher);
-            // Dmx = new Dmx(_http, _queue);
-            // Fixtures = new Fixtures(_http, _queue); 
-            // Groups = new Groups(_http, _queue);
-            Handles = new Handles(_transport, _dispatcher);
-            // Macros = new Macros(_http, _queue);
+            Dmx = new Dmx(_transport, _dispatcher);
+            Fixtures = new Fixtures(_transport, _dispatcher);
+            Groups = new Groups(_transport, _dispatcher);
+            Handles = new Handles(_transport, _dispatcher, State);
+            Macros = new Macros(_transport, _dispatcher);
             Masters = new Masters(_transport, _dispatcher);
-            // Menu = new Menu(_http, _queue);
-            // Palettes = new Palettes(_http, _queue);
-            Playbacks = new Playbacks(_transport, _dispatcher);
-            // Programmer = new Programmer(_http, _queue);
-            // SelectIf = new SelectIf(_http, _queue);
-            // Selection = new Selection(_http, _queue);
-            // SetList = new SetList(_http, _queue);
+            Menu = new Menu(_transport, _dispatcher);
+            Palettes = new Palettes(_transport, _dispatcher);
+            Playbacks = new Playbacks(_transport, _dispatcher, State);
+            Programmer = new Programmer(_transport, _dispatcher);
+            SelectIf = new SelectIf(_transport, _dispatcher);
+            Selection = new Selection(_transport, _dispatcher);
+            SetList = new SetList(_transport, _dispatcher);
+
+            Polling = new TitanPollingService(
+                this,
+                StateOptions.Polling);
         }
 
         private static SocketsHttpHandler CreateHandler(
@@ -187,16 +252,26 @@ namespace TitanControl.WebAPI
         public void Start()
         {
             _dispatcher.Start();
+            Polling.Start();
         }
 
         public void Stop()
         {
-            _dispatcher.Stop();
+            StopAsync().GetAwaiter().GetResult();
         }
 
-        public Task StopAsync()
+        public async Task StopAsync()
         {
-            return _dispatcher.StopAsync();
+            try
+            {
+                await Polling.DisposeAsync()
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                await _dispatcher.StopAsync()
+                    .ConfigureAwait(false);
+            }
         }
 
         public Device? ConnectedDevice { get; set; }
@@ -216,34 +291,60 @@ namespace TitanControl.WebAPI
         public Selection Selection { get; private set; }
         public SetList SetList { get; private set; }
 
-        public Task<bool> IsConnected(CancellationToken cancellationToken = default)
+        public async Task<bool> IsConnected(CancellationToken cancellationToken = default)
         {
-            return _dispatcher.Enqueue(async token =>
+            var result = await CheckConnectionAsync(
+                cancellationToken)
+                .ConfigureAwait(false);
+
+            return result.IsConnected;
+        }
+
+        public Task<TitanConnectionResult> CheckConnectionAsync(
+            CancellationToken cancellationToken = default)
+        {
+            return _dispatcher.Enqueue<TitanConnectionResult>(async token =>
             {
+                long started = Stopwatch.GetTimestamp();
+
                 try
                 {
-                    ConnectedDevice =
+                    ConnectedDevice = 
                         await _transport.GetJsonAsync<Device>(
                             "titan/get/2/Titan/DeviceInfo",
                             token,
                             timeout: TimeSpan.FromSeconds(2))
                         .ConfigureAwait(false);
 
-                    return ConnectedDevice is not null;
+                    return RecordConnectionResult(
+                    TitanConnectionStatus.Connected,
+                    started);
                 }
-                catch (HttpRequestException)
+                catch (Exception ex)
+                    when (ex is HttpRequestException or
+                          TitanRequestTimeoutException or
+                          JsonException or
+                          SocketException or
+                          IOException)
                 {
                     ConnectedDevice = null;
-                    return false;
-                }
-                catch (TitanRequestTimeoutException)
-                {
-                    ConnectedDevice = null;
-                    return false;
+
+                    var status = ClassifyConnectionFailure(ex);
+
+                    return RecordConnectionResult(
+                        status,
+                        started,
+                        ex is TitanHttpResponseException response
+                            ? response.ErrorDetail ?? response.Message
+                            : ex.Message,
+                        ex is HttpRequestException http &&
+                            http.StatusCode.HasValue
+                                ? (int)http.StatusCode.Value
+                                : null);
                 }
 
             }, priority: TaskPriority.Low,
-               operationName: $"{nameof(Titan)}.{nameof(IsConnected)}",
+               operationName: $"{nameof(Titan)}.{nameof(CheckConnectionAsync)}",
                category: nameof(Titan),
                schedule: new() { Boundary = OrderingBoundary.None },
                cancellationToken: cancellationToken,
@@ -279,10 +380,145 @@ namespace TitanControl.WebAPI
             }
             finally
             {
+                _interactiveHttp?.Dispose();
                 _http.Dispose();
             }
 
             GC.SuppressFinalize(this);
+        }
+
+        private TitanConnectionResult RecordConnectionResult(
+            TitanConnectionStatus status,
+            long started,
+            string? message = null,
+            int? httpStatusCode = null)
+        {
+            var result = new TitanConnectionResult(
+                status,
+                DateTimeOffset.UtcNow,
+                Stopwatch.GetElapsedTime(started),
+                message,
+                httpStatusCode);
+
+            if (!result.IsConnected)
+            {
+                State.InvalidateAll();
+            }
+
+            Volatile.Write(
+                ref _lastConnectionResult,
+                result);
+
+            return result;
+        }
+
+        public Task<bool> IsEndpointAvailableAsync(
+            TitanEndpoint endpoint,
+            CancellationToken cancellationToken = default)
+        {
+            if (endpoint == TitanEndpoint.Interactive &&
+                !_transport.InteractiveConfigured)
+            {
+                return Task.FromResult(false);
+            }
+
+            return _dispatcher.Enqueue(
+                async token =>
+                {
+                    try
+                    {
+                        await _transport
+                            .ExecuteCommandAsync(
+                                "titan/get/System/SoftwareVersion",
+                                token,
+                                timeout: TimeSpan.FromSeconds(2),
+                                endpoint: endpoint)
+                            .ConfigureAwait(false);
+
+                        return true;
+                    }
+                    catch (HttpRequestException)
+                    {
+                        return false;
+                    }
+                    catch (TitanRequestTimeoutException)
+                    {
+                        return false;
+                    }
+                },
+                priority: TaskPriority.Low,
+                operationName: $"{nameof(Titan)}.Probe.{endpoint}",
+                category: nameof(Titan),
+                cancellationToken: cancellationToken,
+                lane: endpoint == TitanEndpoint.Normal
+                    ? CommandLane.Background
+                    : CommandLane.Stateful,
+                schedule: new CommandScheduleOptions
+                {
+                    Boundary = endpoint == TitanEndpoint.Normal
+                        ? OrderingBoundary.None
+                        : OrderingBoundary.Global
+                });
+        }
+
+        private static TitanConnectionStatus ClassifyConnectionFailure(Exception exception)
+        {
+            if (exception is TitanRequestTimeoutException)
+            {
+                return TitanConnectionStatus.TimedOut;
+            }
+
+            if (exception is TitanHttpResponseException response)
+            {
+                if (response.StatusCode ==
+                        HttpStatusCode.InternalServerError &&
+                    string.Equals(
+                        response.ErrorTitle?.Trim(),
+                        "Titan is unavailable.",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return TitanConnectionStatus.EngineUnavailable;
+                }
+
+                return TitanConnectionStatus.HttpError;
+            }
+
+            if (exception is JsonException)
+            {
+                return TitanConnectionStatus.InvalidResponse;
+            }
+
+            if (exception is HttpRequestException http &&
+                http.StatusCode.HasValue)
+            {
+                return TitanConnectionStatus.HttpError;
+            }
+
+            for (Exception? current = exception;
+                 current is not null;
+                 current = current.InnerException)
+            {
+                if (current is not SocketException socket)
+                    continue;
+
+                return socket.SocketErrorCode switch
+                {
+                    SocketError.ConnectionRefused =>
+                        TitanConnectionStatus.ConnectionRefused,
+
+                    SocketError.NetworkUnreachable or
+                    SocketError.HostUnreachable or
+                    SocketError.NetworkDown =>
+                        TitanConnectionStatus.NetworkUnreachable,
+
+                    SocketError.TimedOut =>
+                        TitanConnectionStatus.TimedOut,
+
+                    _ => TitanConnectionStatus.TransportError
+                };
+            }
+
+            return TitanConnectionStatus.TransportError;
         }
 
         public static IPAddress GetDefaultIPv4Address()
@@ -292,6 +528,22 @@ namespace TitanControl.WebAPI
             socket.Connect("8.8.8.8", 53);
 
             return ((IPEndPoint)socket.LocalEndPoint!).Address;
+        }
+
+        private static IPAddress ResolveLocalInterface(
+            IPAddress consoleAddress,
+            int port)
+        {
+            using var socket = new Socket(
+                consoleAddress.AddressFamily,
+                SocketType.Dgram,
+                ProtocolType.Udp);
+
+            socket.Connect(
+                new IPEndPoint(consoleAddress, port));
+
+            return ((IPEndPoint)socket.LocalEndPoint!)
+                .Address;
         }
     }
 }

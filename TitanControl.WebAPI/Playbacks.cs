@@ -1,12 +1,6 @@
-﻿using System;
-using System.Collections;
+using System;
 using System.Collections.Generic;
-using System.Net.Http;
-using System.Net.Http.Json;
-using System.Reflection.Emit;
-using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Conversion;
@@ -15,8 +9,8 @@ using TitanControl.WebAPI.Dispatching;
 using TitanControl.WebAPI.Dispatching.Scheduling;
 using TitanControl.WebAPI.Queue;
 using TitanControl.WebAPI.Queue.Continuous;
+using TitanControl.WebAPI.State;
 using TitanControl.WebAPI.Transport;
-using static System.Net.WebRequestMethods;
 
 namespace TitanControl.WebAPI
 {
@@ -27,15 +21,21 @@ namespace TitanControl.WebAPI
     {
         private readonly TitanHttpTransport _transport;
         private readonly TitanCommandDispatcher _dispatcher;
+        private readonly TitanStateCache _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Playbacks"/> class.
         /// </summary>
-        /// <param name="http">The HTTP.</param>
-        internal Playbacks(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
+        internal Playbacks(
+            TitanHttpTransport transport,
+            TitanCommandDispatcher dispatcher,
+            TitanStateCache state)
         {
             _transport = transport;
+
             _dispatcher = dispatcher;
+
+            _state = state;
         }
 
         /// <summary>
@@ -43,29 +43,39 @@ namespace TitanControl.WebAPI
         /// </summary>
         /// <param name="playbackId">The playback ID of the cue list containing the cue.</param>
         /// <returns>The playback information for the specified playback.</returns>
-        public Task<Playback?> GetPlayback(int playbackId, bool ordered = true, CancellationToken cancellationToken = default)
+        public Task<Playback?> GetPlayback(int playbackId, bool ordered = true, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return _dispatcher.Enqueue(async token =>
             {
+                var stamp = _state.BeginPlaybackRefresh();
+
                 var result = await _transport
                     .GetJsonAsync<JsonInformation<Playback>>(
                         $"titan/playback/{playbackId}",
-                        token)
+                        token, endpoint: endpoint)
                     .ConfigureAwait(false);
 
-                return result?.Information;
+                var playback = result?.Information;
+
+                if (playback is not null)
+                    _state.UpdatePlayback(
+                        playback,
+                        endpoint,
+                        stamp);
+
+                return playback;
 
             },
-            priority: TaskPriority.Normal,
+            priority: ordered || endpoint == TitanEndpoint.Interactive ? TaskPriority.High : TaskPriority.Normal,
             operationName: $"{nameof(Playbacks)}.{nameof(GetPlayback)}",
             category: nameof(Playbacks),
             schedule: new CommandScheduleOptions
             {
-                Boundary = ordered
+                Boundary = ordered || endpoint == TitanEndpoint.Interactive
                     ? OrderingBoundary.Global
                     : OrderingBoundary.None
             },
-            lane: ordered
+            lane: ordered || endpoint == TitanEndpoint.Interactive
                 ? CommandLane.Stateful
                 : CommandLane.Background,
             cancellationToken: cancellationToken);
@@ -78,17 +88,18 @@ namespace TitanControl.WebAPI
         public Task Fire(
             HandleReference handle,
             double? level = 1d,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal, CommandScheduleOptions? schedule = null)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/FirePlaybackAtLevel?{handle.ToQueryArgument("handle")}&level={level}&alwaysRefire=false"),
-                cancellationToken: cancellationToken);
+                schedule: schedule, endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
         public Task<ContinuousUpdateResult> Play(
             HandleReference handle,
             double level,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
             CancellationToken cancellationToken = default)
         {
             string target =
@@ -97,7 +108,8 @@ namespace TitanControl.WebAPI
             var key = new ContinuousControlKey(
                 nameof(Playbacks),
                 target,
-                "Level");
+                "Level",
+                endpoint);
 
             string requestPath = FormattableString.Invariant(
                 $"/titan/script/2/Playbacks/PlayPlayback?{target}&level_level={level}&accuracy=0.01");
@@ -106,7 +118,8 @@ namespace TitanControl.WebAPI
                 key,
                 token => _transport.ExecuteCommandAsync(
                     requestPath,
-                    token),
+                    token,
+                    endpoint: endpoint),
 
                 operationName: $"{nameof(Playbacks)}.{nameof(Play)}",
                 category: nameof(Playbacks),
@@ -115,81 +128,83 @@ namespace TitanControl.WebAPI
 
         public Task FlashDown(
             HandleReference handle,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
             CancellationToken cancellationToken = default)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
-                    $"titan/script/2/Playbacks/FlashPlayback?{handle.ToQueryArgument("handle")}"), 
+                    $"titan/script/2/Playbacks/FlashPlayback?{handle.ToQueryArgument("handle")}"),
+                endpoint: endpoint,
                 cancellationToken: cancellationToken);
         }
 
-        public Task FlashUp(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task FlashUp(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
-                    $"titan/script/2/Playbacks/ClearFlashPlayback?{handle.ToQueryArgument("handle")}"), 
-                cancellationToken: cancellationToken);
+                    $"titan/script/2/Playbacks/ClearFlashPlayback?{handle.ToQueryArgument("handle")}"),
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
-        public Task TimedFlashDown(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task TimedFlashDown(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/FlashTimedPlayback?{handle.ToQueryArgument("handle")}"),
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
-        public Task TimedFlashUp(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task TimedFlashUp(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/ClearFlashTimedPlayback?{handle.ToQueryArgument("handle")}"),
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
-        public Task ToggleLatch(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task ToggleLatch(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/ToggleLatchPlayback?{handle.ToQueryArgument("handle")}"),
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
         /// <summary>
         /// Kills the specified playback aithout releasing.
         /// </summary>
         /// <param name="userNumber">The user number of the playback to kill.</param>
-        public Task Kill(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task Kill(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/KillPlayback?{handle.ToQueryArgument("handle")}"),
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
-        public Task Release(HandleReference handle, CancellationToken cancellationToken = default)
+        public Task Release(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/ReleasePlayback?{handle.ToQueryArgument("handle")}"),
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
-        public Task TapTempo(HandleReference handle, DateTime dateTime)
+        public Task TapTempo(HandleReference handle, DateTime dateTime, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
-                    $"titan/script/2/Playbacks/TapTempo?{handle.ToQueryArgument("handle")}&dateTime={dateTime.ToString("o")}"));
+                    $"titan/script/2/Playbacks/TapTempo?{handle.ToQueryArgument("handle")}&dateTime={Uri.EscapeDataString(dateTime.ToString("o"))}"), endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
         /// <summary>
         /// Kills all running playbacks without releasing.
         /// </summary>
-        public Task KillAll(CancellationToken cancellationToken = default)
+        public Task KillAll(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 "titan/script/2/Playbacks/KillAllPlaybacks",
-                cancellationToken: cancellationToken);
+                endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -200,31 +215,44 @@ namespace TitanControl.WebAPI
         /// <param name="updateOnly">if set to true [update only].</param>
         public Task StoreCue(
             string group,
-            int index, 
-            bool updateOnly = false, 
-            CancellationToken cancellationToken = default)
+            int index,
+            bool updateOnly = false,
+            CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
-                    $"titan/script/2/Playbacks/StoreCue?group={group}&index={index}&updateOnly={updateOnly}"),
-                cancellationToken: cancellationToken);
+                    $"titan/script/2/Playbacks/StoreCue?group={Uri.EscapeDataString(group)}&index={index}&updateOnly={updateOnly}"),
+                lane: CommandLane.Stateful, endpoint: endpoint, cancellationToken: cancellationToken);
         }
 
         private Task EnqueueCommand(
             string requestPath,
             TaskPriority priority = TaskPriority.High,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
             CancellationToken cancellationToken = default,
+            CommandScheduleOptions? schedule = null,
+            CommandLane lane = CommandLane.Live,
             [CallerMemberName] string operationName = "")
         {
-            return _dispatcher.Enqueue(
-                token => _transport.ExecuteCommandAsync(
-                    requestPath,
-                    token),
-
-                priority: priority,
+            return _dispatcher.Enqueue(async token =>
+            {
+                try
+                {
+                    await _transport.ExecuteCommandAsync(
+                        requestPath,
+                        token,
+                        endpoint: endpoint)
+                        .ConfigureAwait(false);
+                }
+                finally
+                {
+                    _state.InvalidatePlaybacks();
+                    _state.InvalidateHandles();
+                }
+            },  priority: priority,
                 operationName: $"{nameof(Playbacks)}.{operationName}",
                 category: nameof(Playbacks),
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken, lane: lane, schedule: schedule);
         }
     }
 }

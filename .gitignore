@@ -10,7 +10,10 @@
 /TitanControl.WebAPI/obj/
 /TitanControl.Logging/bin/
 /TitanControl.Logging/obj/
+/TitanControl.Tests/bin/
+/TitanControl.Tests/obj/
 /TitanControl/TitanControl.csproj.user
 
 /.vs.old
-/TitanControl.Tests/bin/Debug/net8.0/xunit.runner.visualstudio.testadapter.dll
+
+

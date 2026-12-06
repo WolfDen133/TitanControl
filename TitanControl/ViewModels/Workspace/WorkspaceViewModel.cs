@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Humanizer;
 using ShimSkiaSharp.Editing;
@@ -11,6 +12,7 @@ using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using TitanControl.Events.Workspace;
 using TitanControl.Logging;
@@ -30,6 +32,8 @@ using TitanControl.Views.State;
 using TitanControl.WebAPI;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Model;
+using TitanControl.WebAPI.State.Events;
+using TitanControl.WebAPI.State.Snapshots;
 
 namespace TitanControl.ViewModels.Workspace
 {
@@ -42,6 +46,9 @@ namespace TitanControl.ViewModels.Workspace
         private readonly ICommandService _commandService;
 
         private readonly ToolbarModel _toolbar;
+
+        private Titan? _titan;
+        private IDisposable? _handleSubscription;
 
         public bool ActionAvailable = false;
         public bool Latch = false;
@@ -90,6 +97,25 @@ namespace TitanControl.ViewModels.Workspace
 
             Log.Information($"Loaded {Controls.Count} controls into workspace", LoggingCategory);
 
+            _sessionService.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(_sessionService.CurrentSession) &&
+                    _sessionService.CurrentSession is TitanSession session)
+                {
+                    session.PropertyChanged += (s, e) =>
+                    {
+                        if (e.PropertyName == nameof(session.State) && 
+                            session.IsConnected)
+                        {
+                            Attach(session.Api!);
+
+                            var worker = new Thread(RefreshFromCache);
+                        }
+
+                    };
+                }
+            };
+
             return Task.CompletedTask;
         }
 
@@ -122,6 +148,30 @@ namespace TitanControl.ViewModels.Workspace
 
             _toolbar.ShowAvailable(false);
             ActionAvailable = false;
+        }
+
+        private void OnHandleChanged(
+            object? sender,
+            StateChangedEventArgs<HandleSnapshot> e)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_titan is null ||
+                    !ReferenceEquals(
+                        sender, _titan.State))
+                {
+                    return;
+                }
+
+                var current = _titan.State.GetHandle(
+                    e.TitanId,
+                    e.Endpoint);
+
+                if (current is null)
+                    return;
+
+                UpdateHandle(current);
+            });
         }
 
         public void LoadControls()
@@ -157,6 +207,29 @@ namespace TitanControl.ViewModels.Workspace
 
             SelectedControls.Clear();
         }
+
+        public void RefreshFromCache()
+        {
+            Log.Debug($"{_titan?.State.CachedHandleCount} handles monitored.");
+
+            if (_titan?.State.CachedHandleCount < 1)
+                return;
+            
+            var handles = _titan?.State.GetHandles();
+
+            foreach (var handle in handles!)
+            {
+                Log.Debug($"Handle information: {handle.TitanId}, {handle.Legend}");
+            }
+
+            Thread.Sleep(2000);
+        }
+
+        public void UpdateHandle(HandleSnapshot handle)
+        {
+            // TODO
+        }
+
 
         public void ToolButtonClicked(ButtonId id, ButtonAction action)
         {
@@ -422,6 +495,34 @@ namespace TitanControl.ViewModels.Workspace
             Controls.Clear();
 
             return ValueTask.CompletedTask;
+        }
+
+        public void Attach(Titan titan)
+        {
+            Detach();
+
+            _titan = titan;
+
+            titan.State.HandleChanged += OnHandleChanged;
+
+            _handleSubscription =
+                titan.Polling.WatchHandles();
+
+            RefreshFromCache();
+        }
+
+        public void Detach()
+        {
+            if (_titan is not null)
+            {
+                _titan.State.HandleChanged -=
+                    OnHandleChanged;
+            }
+
+            _handleSubscription?.Dispose();
+
+            _handleSubscription = null;
+            _titan = null;
         }
 
         public ButtonId ActionToButton(WorkspaceAction action)

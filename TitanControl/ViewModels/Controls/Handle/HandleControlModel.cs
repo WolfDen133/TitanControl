@@ -172,16 +172,5 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         public new TModel Model => (TModel)base.Model;
 
         TModel IHandleControl<TModel>.Model => Model;
-
-        public override async Task ExecuteAsync(ICommandAction action)
-        {
-            if (CommandMap is null)
-                return;
-
-            await CommandMap.ExecuteAsync(
-                KeyProfile,
-                HandleInformation,  
-                action);
-        }
     }
 }

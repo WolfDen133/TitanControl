@@ -1,0 +1,448 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using TitanControl.Logging;
+using TitanControl.WebAPI.Transport;
+
+namespace TitanControl.WebAPI.State.Polling
+{
+    public sealed class TitanPollingService : IAsyncDisposable
+    {
+        private readonly object _sync = new();
+
+        private readonly Dictionary<PollingKey, PollingRegistration>
+            _registrations = new();
+
+        private readonly Titan _titan;
+
+        private readonly TitanPollingOptions _options;
+
+        private readonly TimeProvider _timeProvider;
+
+        private readonly CancellationTokenSource _shutdown = new();
+
+        private Task? _worker;
+
+        private Task? _disposeTask;
+
+        private bool _stopping;
+
+        private long _dispatchSequence;
+
+        internal TitanPollingService(
+            Titan titan,
+            TitanPollingOptions options,
+            TimeProvider? timeProvider = null)
+        {
+            ArgumentNullException.ThrowIfNull(titan);
+            ArgumentNullException.ThrowIfNull(options);
+
+            if (options.PlaybackInterval <= TimeSpan.Zero ||
+                options.HandleInterval <= TimeSpan.Zero ||
+                options.SchedulerInterval <= TimeSpan.Zero ||
+                options.MinimumRequestSpacing < TimeSpan.Zero ||
+                options.MaximumFailureBackoff <= TimeSpan.Zero ||
+                options.ControlQueuePressureThreshold <= 0 ||
+                options.MaximumSubscriptions <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options));
+            }
+
+            _titan = titan;
+            _options = options;
+
+            _timeProvider =
+                timeProvider ?? TimeProvider.System;
+        }
+
+        public int ActiveRegistrations
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _registrations.Count;
+                }
+            }
+        }
+
+
+        public IDisposable WatchPlayback(
+            int titanId,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            if (titanId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(titanId));
+            }
+
+            ValidateEndpoint(endpoint);
+
+            var key = new PollingKey(
+                PollingKind.Playback,
+                endpoint,
+                TitanId: titanId);
+
+            return Register(
+                key,
+                _options.PlaybackInterval,
+                async token =>
+                {
+                    var playback = await _titan.Playbacks
+                        .GetPlayback(
+                            titanId,
+                            ordered: false,
+                            cancellationToken: token,
+                            endpoint: endpoint)
+                        .ConfigureAwait(false);
+
+                    if (playback is null)
+                    {
+                        throw new InvalidOperationException(
+                            $"Playback {titanId} was unavailable.");
+                    }
+                });
+        }
+
+        public IDisposable WatchHandles(
+            string handleGroupId = "",
+            int pageIndex = -1,
+            bool verbose = false,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            ValidateEndpoint(endpoint);
+
+            ArgumentNullException.ThrowIfNull(handleGroupId);
+
+            if (pageIndex < -1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(pageIndex));
+            }
+
+            if (handleGroupId.Length == 0)
+                pageIndex = -1;
+
+            var key = new PollingKey(
+                PollingKind.Handles,
+                endpoint,
+                HandleGroupId: handleGroupId,
+                PageIndex: pageIndex,
+                Verbose: verbose);
+
+            return Register(
+                key,
+                _options.HandleInterval,
+                async token =>
+                {
+                    var handles = await _titan.Handles
+                        .GetHandles(
+                            handleGroupId: handleGroupId,
+                            pageIndex: pageIndex,
+                            verbose: verbose,
+                            ordered: false,
+                            cancellationToken: token,
+                            endpoint: endpoint)
+                        .ConfigureAwait(false);
+
+                    if (handles is null)
+                    {
+                        throw new InvalidOperationException(
+                            "Handle information was unavailable.");
+                    }
+                });
+        }
+
+        internal void Start()
+        {
+            lock (_sync)
+            {
+                ObjectDisposedException.ThrowIf(
+                    _stopping, this);
+
+                if (!_options.Enabled ||
+                    _worker is not null)
+                {
+                    return;
+                }
+
+                _worker = Task.Run(
+                    () => RunAsync(_shutdown.Token));
+            }
+        }
+
+        private IDisposable Register(
+            PollingKey key,
+            TimeSpan interval,
+            Func<CancellationToken, Task> refresh)
+        {
+            lock (_sync)
+            {
+                ObjectDisposedException.ThrowIf(
+                    _stopping, this);
+
+                if (!_options.Enabled)
+                {
+                    throw new InvalidOperationException(
+                        "Titan polling is disabled.");
+                }
+
+                if (_registrations.TryGetValue(
+                    key, out var existing))
+                {
+                    existing.ReferenceCount++;
+
+                    return new PollingSubscription(
+                        () => Unregister(existing));
+                }
+
+                if (_registrations.Count >=
+                    _options.MaximumSubscriptions)
+                {
+                    throw new InvalidOperationException(
+                        "Maximum polling registrations reached.");
+                }
+
+                var registration = new PollingRegistration(
+                    key,
+                    interval,
+                    refresh);
+
+                _registrations.Add(key, registration);
+
+                return new PollingSubscription(
+                    () => Unregister(registration));
+            }
+        }
+
+        private void Unregister(PollingRegistration registration)
+        {
+            lock (_sync)
+            {
+                if (!_registrations.TryGetValue(
+                    registration.Key, out var current) ||
+                    !ReferenceEquals(current, registration))
+                {
+                    return;
+                }
+
+                current.ReferenceCount--;
+
+                if (current.ReferenceCount <= 0)
+                {
+                    _registrations.Remove(
+                        registration.Key);
+                }
+            }
+        }
+
+        private async Task RunAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    if (!CanPoll())
+                    {
+                        _titan.Diagnostics
+                            .RecordPollingDeferral();
+
+                        await Task.Delay(
+                            _options.SchedulerInterval,
+                            _timeProvider,
+                            cancellationToken);
+
+                        continue;
+                    }
+
+                    var registration =
+                        TakeDueRegistration();
+
+                    if (registration is null)
+                    {
+                        await Task.Delay(
+                            _options.SchedulerInterval,
+                            _timeProvider,
+                            cancellationToken);
+
+                        continue;
+                    }
+
+                    await RefreshAsync(
+                        registration,
+                        cancellationToken)
+                        .ConfigureAwait(false);
+
+                    await Task.Delay(
+                        _options.MinimumRequestSpacing,
+                        _timeProvider,
+                        cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                // Normal shutdown.
+            }
+        }
+
+        private async Task RefreshAsync(
+            PollingRegistration registration,
+            CancellationToken cancellationToken)
+        {
+            bool succeeded = false;
+
+            try
+            {
+                await registration.Refresh(cancellationToken)
+                    .ConfigureAwait(false);
+
+                succeeded = true;
+
+                _titan.Diagnostics
+                    .RecordPollingSuccess();
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _titan.Diagnostics
+                    .RecordPollingFailure();
+
+                Log.Error(
+                    ex,
+                    $"Polling failed: {registration.Key}",
+                    "Polling");
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    registration.LastCompletedTimestamp =
+                        _timeProvider.GetTimestamp();
+
+                    if (succeeded)
+                    {
+                        registration.ConsecutiveFailures = 0;
+
+                        registration.NextInterval =
+                            registration.Interval;
+                    }
+                    else
+                    {
+                        registration.ConsecutiveFailures++;
+
+                        registration.NextInterval =
+                            CalculateBackoff(registration);
+                    }
+                }
+            }
+        }
+
+        private PollingRegistration? TakeDueRegistration()
+        {
+            lock (_sync)
+            {
+                if (_stopping)
+                    return null;
+
+                var registration = _registrations.Values
+                    .Where(item =>
+                        item.LastCompletedTimestamp is null ||
+                        _timeProvider.GetElapsedTime(
+                            item.LastCompletedTimestamp.Value)
+                            >= item.NextInterval)
+                    .OrderBy(item =>
+                        item.LastDispatchSequence)
+                    .FirstOrDefault();
+
+                if (registration is not null)
+                {
+                    registration.LastDispatchSequence =
+                        ++_dispatchSequence;
+                }
+
+                return registration;
+            }
+        }
+
+        private TimeSpan CalculateBackoff(PollingRegistration registration)
+        {
+            double multiplier = Math.Pow(
+                2,
+                Math.Min(
+                    registration.ConsecutiveFailures,
+                    10));
+
+            double delay = Math.Min(
+                registration.Interval.TotalMilliseconds
+                    * multiplier,
+                _options.MaximumFailureBackoff
+                    .TotalMilliseconds);
+
+            return TimeSpan.FromMilliseconds(delay);
+        }
+
+        private bool CanPoll()
+        {
+            return _titan.PendingControlCommands <
+                _options.ControlQueuePressureThreshold;
+        }
+
+        private static void ValidateEndpoint(TitanEndpoint endpoint)
+        {
+            if (endpoint != TitanEndpoint.Normal)
+            {
+                throw new NotSupportedException(
+                    "Automatic polling currently supports " +
+                    "the Normal endpoint only.");
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            lock (_sync)
+            {
+                if (_disposeTask is null)
+                {
+                    _stopping = true;
+
+                    _disposeTask = Task.Run(
+                        DisposeCoreAsync);
+                }
+
+                return new ValueTask(_disposeTask);
+            }
+        }
+
+        private async Task DisposeCoreAsync()
+        {
+            try
+            {
+                _shutdown.Cancel();
+
+                if (_worker is not null)
+                {
+                    await _worker.ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    _registrations.Clear();
+                }
+
+                _shutdown.Dispose();
+            }
+        }
+    }
+}

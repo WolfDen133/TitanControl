@@ -5,36 +5,56 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Logging;
+using TitanControl.WebAPI.Transport;
 
 namespace TitanControl.WebAPI.Diagnostics
 {
     internal sealed class TimingHandler : DelegatingHandler
     {
         private readonly TitanDiagnostics _diagnostics;
+        private readonly TitanEndpoint _endpoint;
 
-        public TimingHandler(TitanDiagnostics diagnostics)
+        internal TimingHandler(
+             TitanDiagnostics diagnostics,
+             TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             _diagnostics = diagnostics;
+            _endpoint = endpoint;
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            long startedTimestamp = Stopwatch.GetTimestamp();
+            long started = Stopwatch.GetTimestamp();
 
-            HttpResponseMessage response = await base.SendAsync(
-                request,
-                cancellationToken).ConfigureAwait(false);
-
-            if (response.IsSuccessStatusCode)
+            try
             {
-                _diagnostics.RecordHttpLatency(
-                    Stopwatch.GetElapsedTime(startedTimestamp));
+                var response = await base.SendAsync(
+                    request,
+                    cancellationToken)
+                    .ConfigureAwait(false);
+
+                _diagnostics.RecordHttpRequest(
+                    new HttpRequestMeasurement(
+                        _endpoint,
+                        Stopwatch.GetElapsedTime(started),
+                        (int)response.StatusCode,
+                        ResponseReceived: true));
+
+                return response;
             }
+            catch
+            {
+                _diagnostics.RecordHttpRequest(
+                    new HttpRequestMeasurement(
+                        _endpoint,
+                        Stopwatch.GetElapsedTime(started),
+                        StatusCode: null,
+                        ResponseReceived: false));
 
-
-            return response;
+                throw;
+            }
         }
     }
 }

@@ -30,8 +30,10 @@
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.13" />
     <PackageReference Include="System.Reactive" Version="7.0.0" />
   </ItemGroup>
+	
 
   <ItemGroup>
-    <ProjectReference Include="..\TitanControl.WebAPI\TitanControl.WebAPI.csproj" /> 
+    <ProjectReference Include="..\TitanControl.Logging\TitanControl.Logging.csproj" />
+    <ProjectReference Include="..\TitanControl.WebAPI\TitanControl.WebAPI.csproj" />
   </ItemGroup>
 </Project>

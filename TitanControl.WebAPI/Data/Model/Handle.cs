@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using TitanControl.WebAPI.Data.Conversion;
@@ -68,5 +69,46 @@ namespace TitanControl.WebAPI.Data.Model
         [JsonPropertyName("Links")]
         public string[] Links { get; set; } = new string[0];
 
+        [JsonPropertyName("information")]
+        public JsonElement[]? Information { get; set; }
+
+        [JsonIgnore]
+        public float? LiveLevel =>
+            GetLivePlaybackInformation()?.Level;
+
+        public LivePlaybackInformation? GetLivePlaybackInformation()
+        {
+            if (Information is null)
+                return null;
+
+            foreach (var item in Information)
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                if (!item.TryGetProperty("Level", out var level) ||
+                    level.ValueKind != JsonValueKind.Number)
+                {
+                    continue;
+                }
+
+                if (!item.TryGetProperty("Id", out var id) ||
+                    !id.TryGetInt32(out int playbackId) ||
+                    playbackId != TitanId)
+                {
+                    continue;
+                }
+
+                if (!item.TryGetProperty("LiveCue", out _) ||
+                    !item.TryGetProperty("State", out _))
+                {
+                    continue;
+                }
+
+                return item.Deserialize<LivePlaybackInformation>();
+            }
+
+            return null;
+        }
     }
 }

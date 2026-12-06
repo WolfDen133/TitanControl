@@ -75,7 +75,7 @@ public partial class App : Application
         try
         {
             Log.Debug("Initialising TitanControl window...", LoggingCategory);
-            var mainWindow = new MainWindow
+            var mainWindow = new MainWindow()
             {
                 DataContext = mainWindowModel
             };
@@ -97,7 +97,7 @@ public partial class App : Application
             Log.Debug("Initializing view models...", LoggingCategory);
             await mainWindowModel.InitializeAsync();
 
-            _ = mainWindow.InitializationCompleted();
+            _ = mainWindow.InitializationCompleted(sessionService);
             Log.Information("TitanControl started successfully!", "Application");
             
         }

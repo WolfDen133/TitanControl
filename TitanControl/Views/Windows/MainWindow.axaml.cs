@@ -13,8 +13,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using TitanControl.Diagnostics;
 using TitanControl.Events.Control;
 using TitanControl.Logging;
+using TitanControl.Services.Session;
 using TitanControl.ViewModel;
 using TitanControl.ViewModels.Controls;
 using TitanControl.ViewModels.Page;
@@ -54,6 +56,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+
+
         PseudoClasses.Set(":loading", true);
 
         AddHandler(GridLayout.GridDoubleClickedEvent, OnGrid_DoubleClicked, RoutingStrategies.Bubble);
@@ -89,8 +93,12 @@ public partial class MainWindow : Window
         DoResize(e.NewSize.Width);
     }
 
-    public async Task InitializationCompleted()
+    public async Task InitializationCompleted(SessionService service)
     {
+        DiagnosticsShortcut.Install(
+            this,
+            () => service.CurrentSession?.Api);
+
         Dispatcher.Post(ScanPages, DispatcherPriority.Loaded);
         Dispatcher.Post(() => DoResize(Bounds.Width), DispatcherPriority.Render);
 

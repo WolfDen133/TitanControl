@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TitanControl.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+512d8adeed0b360efa60f2824d5acd530f3c1e5c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+12c16279ad703d744968b9b8836afe15966838a1")]
 [assembly: System.Reflection.AssemblyProductAttribute("TitanControl.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TitanControl.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

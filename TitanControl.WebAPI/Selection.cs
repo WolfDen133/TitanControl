@@ -1,8 +1,9 @@
-﻿using System;
+using TitanControl.WebAPI.Dispatching;
+using TitanControl.WebAPI.Transport;
+using System.Runtime.CompilerServices;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http.Json;
-using System.Text;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Queue;
@@ -11,74 +12,88 @@ namespace TitanControl.WebAPI
 {
     public class Selection
     {
-        private HttpClient http = null!;
-        private PriorityTaskQueue _queue;
+        private readonly TitanHttpTransport _transport;
+        private readonly TitanCommandDispatcher _dispatcher;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="Playbacks"/> class.
+        /// Initializes a new instance of the <see cref="Selection"/> class.
         /// </summary>
-        /// <param name="http">The HTTP.</param>
-        internal Selection(HttpClient http, PriorityTaskQueue queue)
+        internal Selection(TitanHttpTransport transport, TitanCommandDispatcher dispatcher)
         {
-            this.http = http;
-            _queue = queue;
+            _transport = transport;
+            _dispatcher = dispatcher;
         }
 
         /// <summary>
         /// Allows you to select a range fixture in the editor, when you select a fixture you can modify values for the selected fixtures.
         /// </summary>
         /// <param name="handle">The handle.</param>
-        public void SelectFixturesFromHandles(IEnumerable<HandleReference> handle)
+        public Task SelectFixturesFromHandles(IEnumerable<HandleReference> handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Selection/Context/Programmer/SelectFixturesFromHandles?{handle.ToQueryArgument("handleList")}");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Selection/Context/Programmer/SelectFixturesFromHandles?{handle.ToQueryArgument("handleList")}"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
-        public Task<int[]?> GetSelectedFixtureIds()
+        public Task<int[]?> GetSelectedFixtureIds(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            return _queue.Enqueue(async token =>
+            return _dispatcher.Enqueue(async token =>
             {
-                return await http.GetFromJsonAsync<int[]>($"titan/script/2/Selection/Context/Programmer/GetSelectedFixtureIds");
-            }, priority: TaskPriority.Normal);
+                var result = await _transport.GetJsonAsync<int[]>(
+                    FormattableString.Invariant($"titan/script/2/Selection/Context/Programmer/GetSelectedFixtureIds"), token, endpoint: endpoint).ConfigureAwait(false);
+                return result;
+            }, priority: TaskPriority.High,
+               operationName: $"{nameof(Selection)}.GetSelectedFixtureIds", category: nameof(Selection),
+               cancellationToken: cancellationToken, lane: CommandLane.Stateful);
         }
 
-        public void NextFixture()
+        public Task NextFixture(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Programmer/Editor/Selection/PatternNext");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Programmer/Editor/Selection/PatternNext"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
-        public void PreviousFixture()
+        public Task PreviousFixture(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Programmer/Editor/Selection/PatternPrevious");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Programmer/Editor/Selection/PatternPrevious"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
-        public void ClearPattern()
+        public Task ClearPattern(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Programmer/Editor/Selection/ClearPatternSelect");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Programmer/Editor/Selection/ClearPatternSelect"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
 
         /// <summary>
         /// Clears the current selection and creates a restore point.
         /// </summary>
-        public void Clear()
+        public Task Clear(CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
-            _queue.Enqueue(async token =>
-            {
-                return await http.GetAsync($"titan/script/2/Selection/Context/Programmer/Clear");
-            }, priority: TaskPriority.Normal);
+            return EnqueueCommand(
+                FormattableString.Invariant($"titan/script/2/Selection/Context/Programmer/Clear"),
+                cancellationToken, endpoint, CommandLane.Stateful);
         }
 
+
+        private Task EnqueueCommand(
+            string requestPath,
+            CancellationToken cancellationToken,
+            TitanEndpoint endpoint,
+            CommandLane lane,
+            [CallerMemberName] string operationName = "")
+        {
+            return _dispatcher.Enqueue(
+                token => _transport.ExecuteCommandAsync(requestPath, token, endpoint: endpoint),
+                priority: TaskPriority.High,
+                operationName: $"{nameof(Selection)}.{operationName}",
+                category: nameof(Selection),
+                cancellationToken: cancellationToken,
+                lane: lane);
+        }
     }
 }

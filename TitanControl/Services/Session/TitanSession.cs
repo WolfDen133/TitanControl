@@ -9,6 +9,9 @@ using TitanControl.Logging;
 using TitanControl.Models;
 using TitanControl.Models.Session;
 using TitanControl.WebAPI;
+using TitanControl.WebAPI.Connection;
+using TitanControl.WebAPI.State;
+using TitanControl.WebAPI.State.Polling;
 
 namespace TitanControl.Services.Session
 {
@@ -39,6 +42,7 @@ namespace TitanControl.Services.Session
         private DateTime? connectedAt;
         private bool isSelected = false;
         private System.Timers.Timer _unreachableReset = new();
+        private TitanConnectionResult? _lastConnectionResult;
 
         public TitanSession(
             Guid Id,
@@ -178,6 +182,19 @@ namespace TitanControl.Services.Session
             }
         }
 
+        public TitanConnectionResult? LastConnectionResult
+        {
+            get => _lastConnectionResult;
+
+            private set
+            {
+                _lastConnectionResult = value;
+
+                OnPropertyChanged(
+                    nameof(LastConnectionResult));
+            }
+        }
+
         private void UnnreachableReset_Elapsed(object? sender, ElapsedEventArgs e)
         {
             _unreachableReset.Stop();
@@ -211,7 +228,30 @@ namespace TitanControl.Services.Session
 
             Log.Debug($"Attempting to establish connection for session {Name}({ID}) to {IPAddress}:{Port} on interface {selectedInterface}.", LoggingCategory);
 
-            Api = new Titan(IPAddress, Port, UseHttps, selectedInterface);
+            Api = new Titan(
+                IPAddress, 
+                Port, 
+                -1, 
+                UseHttps, 
+                selectedInterface, 
+                stateOptions: new TitanStateOptions
+                {
+                    Polling = new TitanPollingOptions
+                    {
+                        Enabled = true,
+
+                        PlaybackInterval =
+                            TimeSpan.FromMilliseconds(500),
+
+                        HandleInterval =
+                            TimeSpan.FromSeconds(2),
+
+                        MinimumRequestSpacing =
+                            TimeSpan.FromMilliseconds(50),
+
+                        ControlQueuePressureThreshold = 4
+                    }
+                });
             Api!.Start();
 
             lock (_sync)
@@ -262,7 +302,11 @@ namespace TitanControl.Services.Session
             try
             {
                 Log.Debug($"Keep-alive check for session {Name}({ID}).", LoggingCategory);
-                var connected = await Api!.IsConnected();
+                var result = await Api!.CheckConnectionAsync();
+
+                LastConnectionResult = result;
+
+                bool connected = result.IsConnected;
 
                 if (connected)
                 {
@@ -284,6 +328,10 @@ namespace TitanControl.Services.Session
                 }
                 else
                 {
+                    Log.Warning(
+                        $"Connection probe failed: {result.Status}. " +
+                        $"{result.Message}",
+                        LoggingCategory);
                     RegisterFailure();
                 }
             }

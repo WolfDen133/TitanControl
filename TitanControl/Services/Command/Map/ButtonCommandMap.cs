@@ -17,7 +17,7 @@ using ApiHandle = TitanControl.WebAPI.Data.Model.Handle;
 
 namespace TitanControl.Services.Command.Map
 {
-    public class ButtonCommandMap : ICommandMap
+    public class ButtonCommandMap : ICommandMap<HandleKeyProfile>
     {
         private ISessionService _service;
         private Titan? _session => _service.CurrentSession?.Api;
@@ -44,14 +44,19 @@ namespace TitanControl.Services.Command.Map
 
             _commandMap.Add((HandleType.Cue, HandleKeyProfile.Flash), new()
             {
-                [CommandEvent.ButtonDown] = async (handleReference) => _session?.Playbacks.FlashDown(handleReference),
-                [CommandEvent.ButtonUp] = async (handleReference) => _session?.Playbacks.FlashUp(handleReference),
+                [CommandEvent.ButtonDown] = async (handleReference) => await OnFlashChangedAsync(handleReference, true),
+                [CommandEvent.ButtonUp] = async (handleReference) => await OnFlashChangedAsync(handleReference, false),
             });
 
             _commandMap.Add((HandleType.Cue, HandleKeyProfile.TimedFlash), new()
             {
-                [CommandEvent.ButtonDown] = async (handleReference) => _session?.Playbacks.TimedFlashDown(handleReference),
-                [CommandEvent.ButtonUp] = async (handleReference) => _session?.Playbacks.TimedFlashUp(handleReference),
+                [CommandEvent.ButtonDown] = async (handleReference) => await OnTimedFlashChangedAsync(handleReference, true),
+                [CommandEvent.ButtonUp] = async (handleReference) => await OnTimedFlashChangedAsync(handleReference, false),
+            });
+
+            _commandMap.Add((HandleType.Rate, HandleKeyProfile.TapTempo), new()
+            {
+                [CommandEvent.ButtonDown] = async (HandleReference) => await _session!.Masters.TapTempo(HandleReference)
             });
         }
 
@@ -75,6 +80,80 @@ namespace TitanControl.Services.Command.Map
             }
 
             return value(HandleReference.FromTitanId(handle?.TitanId ?? -1));
+        }
+
+        private async Task OnFirePressedAsync(HandleReference handle)
+        {
+            try
+            {
+                await _session!.Playbacks.Fire(handle);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
+        }
+
+        private async Task OnKillPressedAsync(HandleReference handle)
+        {
+            try
+            {
+                await _session!.Playbacks.Kill(handle);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
+        }
+
+        private async Task OnLatchPressedAsync(HandleReference handle)
+        {
+            try
+            {
+                await _session!.Playbacks.ToggleLatch(handle);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
+        }
+
+        private async Task OnFlashChangedAsync(HandleReference handle, bool pressed)
+        {
+            try
+            {
+                if (pressed)
+                {
+                    await _session!.Playbacks.FlashDown(handle);
+                }
+                else
+                {
+                    await _session!.Playbacks.FlashUp(handle);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
+        }
+
+        private async Task OnTimedFlashChangedAsync(HandleReference handle, bool pressed)
+        {
+            try
+            {
+                if (pressed)
+                {
+                    await _session!.Playbacks.TimedFlashDown(handle);
+                }
+                else
+                {
+                    await _session!.Playbacks.TimedFlashUp(handle);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.Message);
+            }
         }
     }
 }

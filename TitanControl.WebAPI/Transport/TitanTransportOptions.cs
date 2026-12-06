@@ -21,5 +21,35 @@ namespace TitanControl.WebAPI.Transport
             = TimeSpan.FromMinutes(5);
 
         public int MaxConnectionsPerServer { get; init; } = 2;
+
+        public bool EnableInteractiveEndpoint
+        {
+            get;
+            init;
+        } = false;
+
+        public bool UseTcpNoDelay
+        {
+            get;
+            init;
+        } = true;
+
+        public bool UseProxy
+        {
+            get;
+            init;
+        } = false;
+
+        public TimeSpan PooledConnectionLifetime
+        {
+            get;
+            init;
+        } = Timeout.InfiniteTimeSpan;
+
+        public int InteractiveMaxConnectionsPerServer
+        {
+            get;
+            init;
+        } = 1;
     }
 }

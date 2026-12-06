@@ -5,7 +5,9 @@ using System.Threading.Tasks;
 using TitanControl.Logging;
 using TitanControl.Models.Control.Handle;
 using TitanControl.Models.Control.Handle.Properties;
+using TitanControl.Models.Control.Handle.Properties.Data;
 using TitanControl.Services.Command.Action;
+using TitanControl.Services.Command.Map;
 using TitanControl.Services.Session;
 
 namespace TitanControl.ViewModels.Workspace.Controls.Handle
@@ -25,6 +27,9 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
         }
 
         public new FaderProperties Properties => Model.FaderProperties;
+
+        public new ICommandMap<FaderRole>? CommandMap
+            => base.CommandMap as ICommandMap<FaderRole>;
 
         public HandleFaderModel(FaderModel model) : base(model)
         { }
@@ -60,6 +65,17 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
             {
                 Event = CommandEvent.ButtonUp
             });
+        }
+
+        public override async Task ExecuteAsync(ICommandAction action)
+        {
+            if (CommandMap is null)
+                return;
+
+            await CommandMap.ExecuteAsync(
+                Properties.Role,
+                HandleInformation,
+                action);
         }
     }
 }
