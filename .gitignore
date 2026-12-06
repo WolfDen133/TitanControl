@@ -2,16 +2,20 @@
 # This .gitignore file was automatically created by Microsoft(R) Visual Studio.
 ################################################################################
 
-/.vs
-/.git
-/TitanControl/bin/
-/TitanControl/obj/
-/TitanControl.WebAPI/bin/
-/TitanControl.WebAPI/obj/
-/TitanControl.Logging/bin/
-/TitanControl.Logging/obj/
-/TitanControl.Tests/bin/*
-/TitanControl.Tests/obj/*
-/TitanControl/TitanControl.csproj.user
+# Visual Studio
+.vs/
+.vs.old/
 
-/.vs.old
+# Build output
+**/bin/
+**/obj/
+
+# User-specific project settings
+*.csproj.user
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Test results
+TestResults/
