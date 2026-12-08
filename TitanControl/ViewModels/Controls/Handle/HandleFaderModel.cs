@@ -36,7 +36,15 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public override IHandleControl Copy()
         {
-            return new HandleFaderModel(Model);
+            var copy = new HandleFaderModel(Model.Copy())
+            {
+                Value = Value
+            };
+
+            if (HandleInformation is not null)
+                copy.HandleInformation = HandleInformation;
+
+            return copy;
         }
 
         [RelayCommand]

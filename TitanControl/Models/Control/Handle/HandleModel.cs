@@ -33,6 +33,26 @@ namespace TitanControl.Models.Control.Handle
 
         IHandleProperties IHandleModel.Properties => (IHandleProperties)Properties;
 
+        public abstract HandleModel Copy();
+
+        protected T CopyTo<T>(T destination)
+            where T : HandleModel
+        {
+            destination.Location = Location;
+
+            destination.Handle = Handle is null
+                ? null
+                : new()
+                {
+                    TitanId = Handle.TitanId,
+                    Type = Handle.Type
+                };
+
+            ((HandleProperties)Properties)
+                .CopyTo((HandleProperties)destination.Properties);
+
+            return destination;
+        }
 
         public T ToInstance<T>()
         {

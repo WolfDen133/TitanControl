@@ -203,7 +203,10 @@ namespace TitanControl.ViewModels.Workspace
         public void ClearSelection()
         {
             foreach (var control in SelectedControls)
-                control.IsSelected = false;
+            {
+                if (control.EditState.HasFlag(ViewModels.Controls.Handle.ControlEditState.Selected))
+                    control.EditState &= ~ViewModels.Controls.Handle.ControlEditState.Selected;
+            }    
 
             SelectedControls.Clear();
         }
@@ -288,9 +291,9 @@ namespace TitanControl.ViewModels.Workspace
             Log.Debug($"Workspace action {Action} selected.", LoggingCategory);
         }
 
-        public void HandleActionCancel(WorkspaceAction action, bool release = true)
+        public void HandleActionCancel(WorkspaceAction action, bool release = true, bool overrideRelease = false)
         {
-            if (!Latch && release)
+            if (!overrideRelease ? !Latch && release : release)
             {
                 _toolbar.ReleaseToggleSoft(ActionToButton(action));
                 Action = WorkspaceAction.None;
@@ -385,7 +388,7 @@ namespace TitanControl.ViewModels.Workspace
                 if (control is not IHandleControl handleControl)
                     return;
 
-                handleControl.IsSelected = false;
+                handleControl.EditState &= ~ViewModels.Controls.Handle.ControlEditState.Selected;
 
                 CurrentWorkspace.Controls.Remove((HandleModel)handleControl.Model);
                 RemoveControl(handleControl);
@@ -429,66 +432,61 @@ namespace TitanControl.ViewModels.Workspace
 
             _waitingForHandles = false;
 
-            var handle = handles.FirstOrDefault() ?? throw new InvalidOperationException("No handle was selected");
+            var handle = handles.FirstOrDefault()
+                ?? throw new InvalidOperationException("No handle was selected");
+
+            bool hasIcon = !string.IsNullOrEmpty(handle.Icon);
 
             foreach (var selectedControl in SelectedControls)
             {
                 if (selectedControl is not IHandleControl model)
                     continue;
 
+                var properties = model.Properties;
+
                 model.HandleInformation = handle;
+
+                if (properties.IconOverride is null)
+                    properties.ShowIcon &= hasIcon;
+
+                if (properties.LegendOverride is null)
+                    properties.ShowLegend &= !hasIcon;
+
+                // Preserve ShowHalo and HaloOverride.
             }
 
-            Log.Information($"Set {SelectedControls.Count} controls handle to {handle.Legend}", LoggingCategory);
+            Log.Information(
+                $"Set {SelectedControls.Count} controls handle to {handle.Legend}",
+                LoggingCategory);
         }
 
         private void Copy(Rect to)
         {
-            // Action null check
-            if (Action == WorkspaceAction.None 
-                || SelectedControls.Count == 0)
-                return;
-
-            // TODO Calculations of multiple
-            var control = SelectedControls.FirstOrDefault()!.Copy();
-
-            if (control is not IHandleControl handleControl)
-                return;
-
-            handleControl.Location
-                = new Rectangle(
-                    (int)to.X,
-                    (int)to.Y,
-                    (int)to.Width,
-                    (int)to.Height);
-
-            CurrentWorkspace.Controls.Add((HandleModel)handleControl.Model);
-
-            AddControl(handleControl);
-
-            Log.Information($"Copied {control.GetType().Name} to {to.ToString()} in workspace {CurrentWorkspace.Name}.", LoggingCategory);
+            if (SelectedControls.Count == 0) return;
+            var x = SelectedControls.Min(c => c.Location.X);
+            var y = SelectedControls.Min(c => c.Location.Y);
+            foreach (var source in SelectedControls.ToArray())
+            {
+                if (source.Copy() is not IHandleControl copy) continue;
+                var loc = source.Location;
+                copy.Location = new Rectangle((int)to.X + loc.X - x, (int)to.Y + loc.Y - y, loc.Width, loc.Height);
+                copy.EditState &= ~(ViewModels.Controls.Handle.ControlEditState.Selected | ViewModels.Controls.Handle.ControlEditState.OthersMoving);
+                CurrentWorkspace.Controls.Add((HandleModel)copy.Model);
+                AddControl(copy);
+            }
         }
 
         private void Move(Rect to)
         {
-            if (Action == WorkspaceAction.None
-                || SelectedControls.Count == 0)
-                return;
-
-            // TODO Calculations of multiple
-            var control = SelectedControls.FirstOrDefault()!;
-            var oldLoc = control.Location;
-
-            control.Location 
-                = new Rectangle(
-                    (int)to.X,
-                    (int)to.Y,
-                    (int)to.Width,
-                    (int)to.Height);
-            
-            Log.Information($"Moved {control.GetType().Name} to {to} in workspace {CurrentWorkspace.Name}.", LoggingCategory);
+            if (SelectedControls.Count == 0) return;
+            var x = SelectedControls.Min(c => c.Location.X);
+            var y = SelectedControls.Min(c => c.Location.Y);
+            foreach (var control in SelectedControls)
+            {
+                var loc = control.Location;
+                control.Location = new Rectangle((int)to.X + loc.X - x, (int)to.Y + loc.Y - y, loc.Width, loc.Height);
+            }
         }
-
 
         public ValueTask DisposeAsync()
         {

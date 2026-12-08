@@ -6,11 +6,12 @@ using System.Threading.Tasks;
 
 namespace TitanControl.ViewModels.Controls.Handle
 {
+    [Flags]
     public enum ControlEditState
     {
-        None,
-        Selected,
-        Moving,
-        OthersMoving,
+        None = 0,
+        Selected = 1 << 0,
+        Moving = 1 << 1,
+        OthersMoving = 1 << 2
     }
 }

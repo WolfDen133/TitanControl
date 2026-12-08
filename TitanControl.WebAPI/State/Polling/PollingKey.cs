@@ -11,7 +11,9 @@ namespace TitanControl.WebAPI.State.Polling;
 internal enum PollingKind
 {
     Playback,
-    Handles
+    Handles,
+    LivePlaybackPage,
+    HandleDiscovery
 }
 
 internal readonly record struct PollingKey(

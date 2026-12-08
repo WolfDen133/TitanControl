@@ -34,5 +34,9 @@ namespace TitanControl.WebAPI.State
         } = TimeSpan.FromSeconds(5);
 
         public TitanPollingOptions Polling { get; init; } = new();
+        public int LivePlaybackCacheCapacity { get; init; } = 4096;
+
+        public TimeSpan LivePlaybackMaximumAge { get; init; }
+            = TimeSpan.FromSeconds(1);
     }
 }

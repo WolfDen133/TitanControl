@@ -22,6 +22,7 @@ namespace TitanControl.WebAPI.State.Polling
         private readonly TimeProvider _timeProvider;
 
         private readonly CancellationTokenSource _shutdown = new();
+        private readonly HandleLocationIndex _locationIndex = new();
 
         private Task? _worker;
 
@@ -44,7 +45,10 @@ namespace TitanControl.WebAPI.State.Polling
                 options.SchedulerInterval <= TimeSpan.Zero ||
                 options.MinimumRequestSpacing < TimeSpan.Zero ||
                 options.MaximumFailureBackoff <= TimeSpan.Zero ||
+                options.LivePlaybackInterval <= TimeSpan.Zero ||
+                options.LiveLocationDiscoveryInterval <= TimeSpan.Zero ||
                 options.ControlQueuePressureThreshold <= 0 ||
+                options.MaximumLiveSubscriptions <= 0 ||
                 options.MaximumSubscriptions <= 0)
             {
                 throw new ArgumentOutOfRangeException(
@@ -134,10 +138,16 @@ namespace TitanControl.WebAPI.State.Polling
                 PageIndex: pageIndex,
                 Verbose: verbose);
 
+            var interval = verbose &&
+                           handleGroupId.Length > 0 &&
+                           pageIndex >= 0
+                ? _options.LivePlaybackInterval
+                : _options.HandleInterval;
+
             return Register(
                 key,
-                _options.HandleInterval,
-                async token =>
+                interval,
+                            async token =>
                 {
                     var handles = await _titan.Handles
                         .GetHandles(
@@ -154,6 +164,66 @@ namespace TitanControl.WebAPI.State.Polling
                         throw new InvalidOperationException(
                             "Handle information was unavailable.");
                     }
+                });
+        }
+
+        internal IDisposable WatchLivePlaybackPage(
+            HandlePageKey page)
+        {
+            ValidateEndpoint(page.Endpoint);
+
+            if (string.IsNullOrWhiteSpace(page.Group) ||
+                page.Page < 0)
+            {
+                throw new ArgumentException(
+                    "Invalid handle page.", nameof(page));
+            }
+
+            return WatchHandles(
+                handleGroupId: page.Group,
+                pageIndex: page.Page,
+                verbose: true,
+                endpoint: page.Endpoint);
+        }
+
+        internal HandlePageKey[] GetRequiredLivePages(
+            IEnumerable<int> titanIds,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            return LivePlaybackPagePlanner.Build(
+                titanIds,
+                _locationIndex,
+                endpoint);
+        }
+
+        internal IDisposable WatchHandleDiscovery(
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            ValidateEndpoint(endpoint);
+
+            var key = new PollingKey(
+                PollingKind.HandleDiscovery,
+                endpoint);
+
+            return Register(
+                key,
+                _options.LiveLocationDiscoveryInterval,
+                async token =>
+                {
+                    var handles = await _titan.Handles.GetHandles(
+                        verbose: false,
+                        ordered: false,
+                        cancellationToken: token,
+                        endpoint: endpoint)
+                        .ConfigureAwait(false);
+
+                    if (handles is null)
+                    {
+                        throw new InvalidOperationException(
+                            "Handle location discovery failed.");
+                    }
+
+                    _locationIndex.Replace(endpoint, handles);
                 });
         }
 
@@ -436,6 +506,8 @@ namespace TitanControl.WebAPI.State.Polling
             }
             finally
             {
+                _locationIndex.Clear();
+
                 lock (_sync)
                 {
                     _registrations.Clear();

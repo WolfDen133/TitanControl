@@ -19,5 +19,10 @@ namespace TitanControl.Models.Control.Handle
         {
             return new HandleFaderModel(this);
         }
+
+        public override FaderModel Copy()
+        {
+            return CopyTo(new FaderModel());
+        }
     }
 }

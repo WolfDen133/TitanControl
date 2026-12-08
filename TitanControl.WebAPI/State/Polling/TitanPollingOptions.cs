@@ -25,8 +25,15 @@ namespace TitanControl.WebAPI.State.Polling
         public TimeSpan MaximumFailureBackoff { get; init; } =
             TimeSpan.FromSeconds(30);
 
+        public TimeSpan LivePlaybackInterval { get; init; }
+            = TimeSpan.FromMilliseconds(150);
+
+        public TimeSpan LiveLocationDiscoveryInterval { get; init; }
+            = TimeSpan.FromSeconds(5);
+
         public int ControlQueuePressureThreshold { get; init; } = 4;
 
         public int MaximumSubscriptions { get; init; } = 256;
+        public int MaximumLiveSubscriptions { get; init; } = 128;
     }
 }

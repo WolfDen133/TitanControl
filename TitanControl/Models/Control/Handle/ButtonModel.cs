@@ -19,5 +19,10 @@ namespace TitanControl.Models.Control.Handle
         {
             return new HandleButtonModel(this);
         }
+
+        public override ButtonModel Copy()
+        {
+            return CopyTo(new ButtonModel());
+        }
     }
 }

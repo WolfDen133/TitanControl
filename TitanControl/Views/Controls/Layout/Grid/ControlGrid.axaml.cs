@@ -3,6 +3,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Presenters;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -29,15 +30,15 @@ namespace TitanControl.Views.Controls.Layout.Grid;
 public partial class ControlGrid : UserControl
 {
     private GridLayout? _gridLayout;
-
-    private static readonly Transitions FadeOutTransitions =
-    [
-        new DoubleTransition
-        {
-            Property = Visual.OpacityProperty,
-            Duration = TimeSpan.FromMilliseconds(120)
-        }
-    ];
+    private enum Interaction { Select, Add, Move, Copy }
+    private Interaction _mode;
+    private Avalonia.Input.IPointer? _pointer;
+    private Point _start;
+    private Rect _destination;
+    private Rect _source;
+    private bool _valid;
+    public bool IsPlacement => _mode != Interaction.Select;
+    public bool PlacementValid => _valid;
 
     public static readonly StyledProperty<string?> TopLeftTextProperty =
     AvaloniaProperty.Register<ControlGrid, string?>(
@@ -168,278 +169,204 @@ public partial class ControlGrid : UserControl
         remove => RemoveHandler(SelectionCompletedEvent, value);
     }
 
-    public Rect SelectedArea => _gridLayout!.GetSelectedCoords();
+    public Rect SelectedArea => _destination;
 
     public ControlGrid()
     {
         InitializeComponent();
-
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
-    }
-
-    protected override void OnLoaded(RoutedEventArgs e)
-    {
-        base.OnLoaded(e);
-
-        CellHeight = _gridLayout!.GetCellSize().Height;
-    }
-
-    private void ControlGrid_ControlsSelected(object? sender, RoutedEventArgs e)
-    {
-        if (SelectedControls.Any())
-            UpdateGridDisplay();
+        AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, Pressed, RoutingStrategies.Tunnel);
+        AddHandler(Avalonia.Input.InputElement.PointerMovedEvent, Moved, RoutingStrategies.Tunnel);
+        AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, Released, RoutingStrategies.Tunnel);
+        Loaded += (_, _) =>
+        {
+            _gridLayout = this.GetVisualDescendants().OfType<GridLayout>().First();
+            _gridLayout.IsSelectionEnabled = false;
+            CellHeight = _gridLayout.GetCellSize().Height;
+        };
+        Unloaded += (_, _) => { CancelGesture(); _gridLayout = null; };
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-
-        if (change.Property == EditMode.IsEnabledProperty)
-            UpdateSelectionEnabled();
-
-        if (change.Property == CurrentActionProperty)
+        if (change.Property == BoundsProperty && _gridLayout != null)
+            CellHeight = _gridLayout.GetCellSize().Height;
+        if (change.Property == EditMode.IsEnabledProperty && !EditMode.GetIsEnabled(this))
         {
-            if (CurrentAction is WorkspaceAction.Add or WorkspaceAction.None || 
-                SelectedControls.Any())
-                UpdateGridDisplay();
-        }
-
-        if (change.Property == BoundsProperty)
-        {
-            if (_gridLayout is null)
-                return;
-
-            CellHeight = _gridLayout!.GetCellSize().Height;
+            CancelGesture();
+            ClearSelection();
         }
     }
 
-    private void UpdateGridDisplay()
+    public void SetInteraction(WorkspaceAction action, bool selected)
     {
-        if (CurrentAction
-                is WorkspaceAction.Add
-                or WorkspaceAction.Copy
-                or WorkspaceAction.Move)
+        CancelGesture();
+        _mode = action switch
         {
-            PseudoClasses.Set(":selecting", true);
-
-            foreach (var control in Controls)
-            {
-                if (!control.IsSelected)
-                    control.EditState = ControlEditState.OthersMoving;
-            }
-
-            return;
+            WorkspaceAction.Add => Interaction.Add,
+            WorkspaceAction.Move when selected => Interaction.Move,
+            WorkspaceAction.Copy when selected => Interaction.Copy,
+            _ => Interaction.Select
+        };
+        PseudoClasses.Set(":selecting", IsPlacement);
+        foreach (var c in Controls)
+        {
+            c.EditState &= ~ControlEditState.OthersMoving;
+            if (IsPlacement && (_mode == Interaction.Add || !SelectedControls.Contains(c)))
+                c.EditState |= ControlEditState.OthersMoving;
         }
-
-        PseudoClasses.Set(":selecting", false);
-
-        foreach (var control in Controls)
-            control.EditState &= ~ControlEditState.OthersMoving;
+        if (_mode is Interaction.Move or Interaction.Copy)
+        {
+            var items = SelectedControls.Select(c => Location(c)).ToArray();
+            _source = new Rect(items.Min(r => r.X), items.Min(r => r.Y),
+                items.Max(r => r.Right) - items.Min(r => r.X),
+                items.Max(r => r.Bottom) - items.Min(r => r.Y));
+        }
     }
 
-    private void UpdateSelectionEnabled()
+    private static Rect Location(IWorkspaceControl c) => new(c.Location.X, c.Location.Y, c.Location.Width, c.Location.Height);
+    private bool Enabled => _gridLayout != null && EditMode.GetIsEnabled(this) && Rows > 0 && Columns > 0 && _gridLayout.Bounds.Width > 0 && _gridLayout.Bounds.Height > 0;
+    private double CW => _gridLayout!.Bounds.Width / Columns;
+    private double CH => _gridLayout!.Bounds.Height / Rows;
+    private Point Cell(Point p) => new(Math.Clamp(Math.Floor(p.X / CW), 0, Columns - 1), Math.Clamp(Math.Floor(p.Y / CH), 0, Rows - 1));
+    private static Rect Area(Point a, Point b) => new(Math.Min(a.X,b.X), Math.Min(a.Y,b.Y), Math.Abs(a.X-b.X), Math.Abs(a.Y-b.Y));
+    private Rect Pixels(Rect r) => new(r.X * CW, r.Y * CH, r.Width * CW, r.Height * CH);
+
+    private void Pressed(object? sender, PointerPressedEventArgs e)
     {
         if (_gridLayout is null)
             return;
 
-        bool editMode = EditMode.GetIsEnabled(this);
-
-        _gridLayout.IsSelectionEnabled = editMode;
-
-        if (!editMode)
-        {
-            UpdateCurrentSelection();
-            HideSelection();
-        }
-    }
-
-    private void OnLoaded(object? sender, RoutedEventArgs e)
-    {
-        DetachGridLayout();
-        AttachGridLayout();
-
-        ControlsSelected += ControlGrid_ControlsSelected;
-    }
-
-    private void OnUnloaded(object? sender, RoutedEventArgs e)
-    {
-        DetachGridLayout();
-    }
-
-    protected override void OnSizeChanged(SizeChangedEventArgs e)
-    {
-        base.OnSizeChanged(e);
-    }
-
-    private void AttachGridLayout()
-    {
-        _gridLayout = this
-            .GetVisualDescendants()
-            .OfType<GridLayout>()
-            .FirstOrDefault()
-            ?? throw new InvalidOperationException(
-                "Grid layout not found");
-
-        _gridLayout.SelectionStarted += OnSelectionStarted;
-        _gridLayout.SelectionChanged += OnSelectionChanged;
-        _gridLayout.SelectionCompleted += OnSelectionCompleted;
-
-        UpdateSelectionEnabled();
-    }
-
-    private void DetachGridLayout()
-    {
-        if (_gridLayout is null)
+        if (!e.GetCurrentPoint(_gridLayout).Properties.IsLeftButtonPressed)
             return;
 
-        _gridLayout.SelectionStarted -= OnSelectionStarted;
-        _gridLayout.SelectionChanged -= OnSelectionChanged;
-        _gridLayout.SelectionCompleted -= OnSelectionCompleted;
+        // Handle double-click independently of edit mode.
+        if (e.ClickCount == 2 &&
+            ReferenceEquals(e.Source, _gridLayout))
+        {
+            e.Handled = true;
 
-        _gridLayout = null;
+            CancelGesture();
+
+            _gridLayout.RequestEditModeToggle();
+
+            return;
+        }
+
+        // Selection and placement require edit mode.
+        if (!Enabled || _pointer != null)
+            return;
+
+        _start = e.GetPosition(_gridLayout);
+        _pointer = e.Pointer;
+
+        e.Pointer.Capture(this);
+
+        UpdateGesture(_start);
+
+        e.Handled = true;
     }
 
-    private void OnSelectionStarted(object? sender, EventArgs e)
+    private void Moved(object? sender, Avalonia.Input.PointerEventArgs e)
     {
-        UpdateCurrentSelection();
-        ShowSelection();
+        if (!Enabled) return;
+        if (_pointer == e.Pointer || (_pointer == null && _mode is Interaction.Move or Interaction.Copy))
+            UpdateGesture(e.GetPosition(_gridLayout));
+        if (_pointer == e.Pointer) e.Handled = true;
     }
 
-    private void OnSelectionChanged(object? sender, EventArgs e)
+    private void Released(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
     {
-        UpdateCurrentSelection();
-    }
-
-    private void OnSelectionCompleted(object? sender, EventArgs e)
-    {
-        UpdateCurrentSelection();
-        HideSelection();
-
-        RaiseEvent(new RoutedEventArgs(SelectionCompletedEvent));
-
-        if (SelectedControls.Any())
+        if (_pointer != e.Pointer) return;
+        if (Enabled) UpdateGesture(e.GetPosition(_gridLayout));
+        _pointer = null;
+        e.Pointer.Capture(null);
+        e.Handled = true;
+        Selection.Opacity = 0;
+        PreviewCanvas.Children.Clear();
+        if (!Enabled) return;
+        if (IsPlacement)
+        {
+            if (_valid) RaiseEvent(new RoutedEventArgs(SelectionCompletedEvent));
+        }
+        else if (SelectedControls.Count > 0)
             RaiseEvent(new RoutedEventArgs(ControlsSelectedEvent));
     }
 
-    private void UpdateCurrentSelection()
+    protected override void OnPointerCaptureLost(Avalonia.Input.PointerCaptureLostEventArgs e)
     {
-        if (_gridLayout is null)
-            return;
-
-        var selectedArea = SnapSelection
-            ? _gridLayout.GetSelectedCoordsArea()
-            : _gridLayout.GetSelectedArea();
-
-        UpdateSelectionRectangle(selectedArea);
-
-        if (SelectOver)
-        {
-            UpdateSelectedChildren(selectedArea);
-        }
+        base.OnPointerCaptureLost(e);
+        if (_pointer == e.Pointer) CancelGesture();
     }
 
-    private void UpdateSelectedChildren(Rect selectionArea)
+    private void CancelGesture()
     {
-        if (_gridLayout is null || SnapSelection)
-            return;
+        var pointer = _pointer;
+        _pointer = null;
+        if (pointer?.Captured == this) pointer.Capture(null);
+        if (Selection != null) Selection.Opacity = 0;
+        PreviewCanvas?.Children.Clear();
+        _valid = false;
+    }
 
-        SelectedControls.Clear();
-
-        // These are normally the ContentPresenters generated by ItemsControl.
-        foreach (var container in _gridLayout.Children.OfType<Control>())
+    private void UpdateGesture(Point p)
+    {
+        if (_mode == Interaction.Select)
         {
-            var selectable = ResolveSelectable(container);
-
-            if (selectable is null)
-                continue;
-
-            var isSelected =
-                selectionArea.Intersects(container.Bounds);
-
-            selectable.IsSelected = isSelected;
-
-            if (isSelected &&
-                ResolveHandleControl(container) is { } handleControl &&
-                !SelectedControls.Contains(handleControl))
+            var area = Area(_start, p);
+            foreach (var c in Controls)
             {
-                (SelectedControls).Add(handleControl);
+                var bounds = Pixels(Location(c));
+                bool hit = area.Width < 1 && area.Height < 1 ? bounds.Contains(p) : bounds.Intersects(new Rect(area.X, area.Y, Math.Max(1,area.Width), Math.Max(1,area.Height)));
+                if (hit && !SelectedControls.Contains(c)) SelectedControls.Add(c);
+                if (!hit) SelectedControls.Remove(c);
+                if (hit) c.EditState |= ControlEditState.Selected;
+                else c.EditState &= ~ControlEditState.Selected;
+            }
+            Draw(area, true);
+            return;
+        }
+        var cell = Cell(p);
+        if (_mode == Interaction.Add)
+        {
+            var a = Area(Cell(_start), cell);
+            _destination = new Rect(a.X,a.Y,a.Width+1,a.Height+1);
+        }
+        else _destination = new Rect(cell.X,cell.Y,_source.Width,_source.Height);
+        var targets = _mode == Interaction.Add ? new[] { _destination } : SelectedControls.Select(c => Target(c)).ToArray();
+        _valid = targets.All(r => r.X >= 0 && r.Y >= 0 && r.Right <= Columns && r.Bottom <= Rows &&
+            !Controls.Any(c => !(_mode == Interaction.Move && SelectedControls.Contains(c)) && Overlaps(Location(c), r)));
+        Draw(Pixels(_destination), _valid);
+        PreviewCanvas.Children.Clear();
+        if (_mode is Interaction.Move or Interaction.Copy)
+        {
+            foreach (var container in _gridLayout!.Children.OfType<ContentPresenter>())
+            {
+                if (container.Content is not IWorkspaceControl c || !SelectedControls.Contains(c)) continue;
+                var r = Pixels(Target(c));
+                var ghost = new Border { Width = r.Width, Height = r.Height, Opacity = .65,
+                    Background = new VisualBrush { Visual = container }, IsHitTestVisible = false };
+                Canvas.SetLeft(ghost,r.X); Canvas.SetTop(ghost,r.Y);
+                PreviewCanvas.Children.Add(ghost);
             }
         }
     }
 
-    private static ISelectable? ResolveSelectable(Control container)
+    private static bool Overlaps(Rect a, Rect b) => a.X < b.Right && a.Right > b.X && a.Y < b.Bottom && a.Bottom > b.Y;
+
+    private Rect Target(IWorkspaceControl c) => new(c.Location.X + _destination.X - _source.X, c.Location.Y + _destination.Y - _source.Y, c.Location.Width, c.Location.Height);
+    private void Draw(Rect r, bool valid)
     {
-        // Handles actual controls placed directly in GridLayout.
-        if (container is ISelectable direct)
-            return direct;
-
-        // Handles an ItemsControl whose data item implements ISelectable.
-        if (container is ContentPresenter
-            {
-                Content: ISelectable content
-            })
-        {
-            return content;
-        }
-
-        // Handles a control created inside a DataTemplate.
-        return container
-            .GetVisualDescendants()
-            .OfType<ISelectable>()
-            .FirstOrDefault();
-    }
-
-    private static IWorkspaceControl? ResolveHandleControl(Control container)
-    {
-        if (container is IWorkspaceControl direct)
-            return direct;
-
-        if (container is ContentPresenter
-            {
-                Content: IWorkspaceControl content
-            })
-        {
-            return content;
-        }
-
-        return container
-            .GetVisualDescendants()
-            .OfType<IWorkspaceControl>()
-            .FirstOrDefault();
-    }
-
-    private void ShowSelection()
-    {
-        Selection.Transitions = null;
+        Canvas.SetLeft(Selection,r.X); Canvas.SetTop(Selection,r.Y);
+        Selection.Width = r.Width; Selection.Height = r.Height;
+        Selection.BorderBrush = valid ? ResourceHelper.GetThemeBrush("SelectionFocusBrush") : Brushes.Red;
         Selection.Opacity = 1;
     }
 
-    private void HideSelection()
+    public void ClearSelection()
     {
-        Selection.Transitions = FadeOutTransitions;
-        Selection.Opacity = 0;
-    }
-
-    private void UpdateSelectionRectangle(Rect bounds)
-    {
-        Canvas.SetLeft(Selection, bounds.X);
-        Canvas.SetTop(Selection, bounds.Y);
-
-        Selection.Width = bounds.Width;
-        Selection.Height = bounds.Height;
-    }
-
-    private IBrush HexToBrush(string? hex, double opacity = 1d)
-    {
-        if (!Color.TryParse(hex, out Color color))
-            return ResourceHelper.GetThemeBrush("BorderSubtleBrush");
-
-        opacity = Math.Clamp(opacity, 0, 1);
-
-        var alpha = (byte)Math.Round(opacity * 255d);
-
-        return new SolidColorBrush(
-            Color.FromRgb(color.R, color.G, color.B), alpha);
+        foreach (var c in Controls) c.EditState &= ~(ControlEditState.Selected | ControlEditState.OthersMoving);
+        SelectedControls.Clear();
+        PseudoClasses.Set(":selecting", false);
     }
 }

@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
 using Avalonia.Markup.Xaml;
 using CommunityToolkit.Mvvm.Input;
 
 namespace TitanControl.Views.Controls;
 
+[PseudoClasses(":selected")]
 public partial class TabButton : UserControl, ISelectable
 {
     public static readonly StyledProperty<string?> IconProperty =
@@ -73,5 +75,13 @@ public partial class TabButton : UserControl, ISelectable
     public TabButton()
     {
         InitializeComponent();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsSelectedProperty)
+            PseudoClasses.Set(":selected", IsSelected);
     }
 }

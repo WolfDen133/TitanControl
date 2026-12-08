@@ -72,6 +72,9 @@ namespace TitanControl.WebAPI.Data.Model
         [JsonPropertyName("information")]
         public JsonElement[]? Information { get; set; }
 
+        [JsonPropertyName("handleLocation")]
+        public HandleLocation? Location { get; set; }
+
         [JsonIgnore]
         public float? LiveLevel =>
             GetLivePlaybackInformation()?.Level;
@@ -83,32 +86,51 @@ namespace TitanControl.WebAPI.Data.Model
 
             foreach (var item in Information)
             {
-                if (item.ValueKind != JsonValueKind.Object)
+                if (!IsLivePlaybackInformation(item))
                     continue;
 
-                if (!item.TryGetProperty("Level", out var level) ||
-                    level.ValueKind != JsonValueKind.Number)
+                try
                 {
+                    return item.Deserialize<LivePlaybackInformation>();
+                }
+                catch (JsonException)
+                {
+                    // An invalid information entry should not prevent
+                    // subsequent entries from being processed.
                     continue;
                 }
-
-                if (!item.TryGetProperty("Id", out var id) ||
-                    !id.TryGetInt32(out int playbackId) ||
-                    playbackId != TitanId)
-                {
-                    continue;
-                }
-
-                if (!item.TryGetProperty("LiveCue", out _) ||
-                    !item.TryGetProperty("State", out _))
-                {
-                    continue;
-                }
-
-                return item.Deserialize<LivePlaybackInformation>();
             }
 
             return null;
+        }
+
+        private bool IsLivePlaybackInformation(JsonElement item)
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                return false;
+
+            return
+                item.TryGetProperty("Id", out var id) &&
+                id.ValueKind == JsonValueKind.Number &&
+                id.TryGetInt32(out int playbackId) &&
+                playbackId == TitanId &&
+
+                item.TryGetProperty("Level", out var level) &&
+                level.ValueKind == JsonValueKind.Number &&
+                level.TryGetSingle(out float levelValue) &&
+                float.IsFinite(levelValue) &&
+
+                item.TryGetProperty("LiveCue", out var liveCue) &&
+                liveCue.ValueKind == JsonValueKind.Number &&
+                liveCue.TryGetInt32(out _) &&
+
+                item.TryGetProperty("State", out var state) &&
+                state.ValueKind == JsonValueKind.Number &&
+                state.TryGetInt32(out _) &&
+
+                item.TryGetProperty("Stream", out var stream) &&
+                stream.ValueKind == JsonValueKind.Number &&
+                stream.TryGetInt32(out _);
         }
     }
 }

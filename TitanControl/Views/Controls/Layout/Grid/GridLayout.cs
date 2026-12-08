@@ -112,18 +112,6 @@ public class GridLayout : Panel
             handledEventsToo: true);
     }
 
-    protected override void OnPropertyChanged(
-    AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-
-        if (change.Property == IsSelectionEnabledProperty &&
-            !IsSelectionEnabled)
-        {
-            CancelSelection();
-        }
-    }
-
     public int Rows
     {
         get => GetValue(RowsProperty);
@@ -183,19 +171,6 @@ public class GridLayout : Panel
 
     public static void SetGridYSpan(Control control, int value) =>
         control.SetValue(GridYSpanProperty, value);
-
-    protected override void OnDoubleTapped(TappedEventArgs e)
-    {
-        // Allow background double-clicks only.
-        if (!ReferenceEquals(e.Source, this))
-            return;
-
-        RaiseEvent(
-            new GridDoubleClickedEventArgs(
-                GridDoubleClickedEvent));
-
-        e.Handled = true;
-    }
 
     private void OnSelectionPointerPressed(
         object? sender,
@@ -312,6 +287,24 @@ public class GridLayout : Panel
         }
 
         e.Handled = true;
+    }
+
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsSelectionEnabledProperty &&
+            !IsSelectionEnabled)
+        {
+            CancelSelection();
+        }
+    }
+
+    public void RequestEditModeToggle()
+    {
+        RaiseEvent(new GridDoubleClickedEventArgs(
+            GridDoubleClickedEvent));
     }
 
     public Rect GetSelectedArea()

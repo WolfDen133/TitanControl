@@ -23,8 +23,12 @@ namespace TitanControl.ViewModels.Workspace.Controls.Handle
 
         public override IHandleControl Copy()
         {
-            return new HandleButtonModel(Model);
-            // TODO
+            var copy = new HandleButtonModel(Model.Copy());
+
+            if (HandleInformation is not null)
+                copy.HandleInformation = HandleInformation;
+
+            return copy;
         }
 
         [RelayCommand]

@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Text.Json;
 using TitanControl.ViewModels.Workspace.Controls.Handle;
 
 namespace TitanControl.Models.Control.Handle.Properties
@@ -75,6 +76,23 @@ namespace TitanControl.Models.Control.Handle.Properties
         {
             set => Set("workspaceLocked", value, nameof(WorkspaceLocked));
             get => Get<bool>("workspaceLocked", false);
+        }
+
+        public void CopyTo(HandleProperties destination)
+        {
+            foreach (var (key, value) in _values)
+            {
+                destination._values[key] = value switch
+                {
+                    null => null,
+                    string => value,
+                    ValueType => value,
+
+                    _ => JsonSerializer.Deserialize(
+                        JsonSerializer.Serialize(value, value.GetType()),
+                        value.GetType())
+                };
+            }
         }
 
         public void Set<T>(string key, T value, string? propertyName = null)

@@ -11,6 +11,13 @@
         <Style Selector="local|TabButton">
             <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+
+            <Style Selector="^:selected">
+                <Setter Property="Background" Value="{DynamicResource ForegroundSecondaryBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource BackgroundDBrush}"/>
+            </Style>
         </Style>
     </UserControl.Styles>
   <Button
@@ -21,9 +28,6 @@
       HorizontalAlignment="Stretch"
       HorizontalContentAlignment="Stretch">
       <Button.Styles>
-        <Style Selector="Button:hover">
-            
-        </Style>
           <Style Selector="TextBlock">
               <Setter Property="FontSize" Value="16"/>
           </Style>
@@ -43,7 +47,8 @@
             <TextBlock
                 VerticalAlignment="Center"
                 Grid.Column="1" 
-                Text="{Binding #ButtonRoot.Text}"/>
+                Text="{Binding #ButtonRoot.Text}"
+                Foreground="{Binding #ButtonRoot.Foreground}"/>
             <Border 
                 Grid.Column="3"
                 Background="{DynamicResource BackgroundLLBrush}" 

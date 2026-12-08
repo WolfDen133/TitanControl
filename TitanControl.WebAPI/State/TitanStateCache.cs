@@ -22,6 +22,10 @@ namespace TitanControl.WebAPI.State
             (TitanEndpoint Endpoint, int TitanId),
             HandleSnapshot> _handles;
 
+        private readonly StateCache<
+            (TitanEndpoint Endpoint, int TitanId, int Stream),
+            LivePlaybackSnapshot> _livePlaybacks;
+
         private readonly TitanStateOptions _options;
 
         public int CachedPlaybackCount =>
@@ -29,6 +33,9 @@ namespace TitanControl.WebAPI.State
 
         public int CachedHandleCount =>
             _handles.Count;
+
+        public int CachedLivePlaybackCount =>
+            _livePlaybacks.Count;
 
         public event EventHandler<
             StateChangedEventArgs<PlaybackSnapshot>>?
@@ -38,6 +45,8 @@ namespace TitanControl.WebAPI.State
             StateChangedEventArgs<HandleSnapshot>>?
             HandleChanged;
 
+
+
         internal TitanStateCache(
             TitanStateOptions options,
             TimeProvider? timeProvider = null)
@@ -45,10 +54,10 @@ namespace TitanControl.WebAPI.State
             ArgumentNullException.ThrowIfNull(options);
 
             if (options.PlaybackMaximumAge <= TimeSpan.Zero ||
-                options.HandleMaximumAge <= TimeSpan.Zero)
+                options.HandleMaximumAge <= TimeSpan.Zero ||
+                options.LivePlaybackMaximumAge <= TimeSpan.Zero)
             {
-                throw new ArgumentOutOfRangeException(
-                    nameof(options));
+                throw new ArgumentOutOfRangeException(nameof(options));
             }
 
             _options = options;
@@ -60,25 +69,34 @@ namespace TitanControl.WebAPI.State
             _handles = new(
                 options.HandleCacheCapacity,
                 timeProvider);
+
+            _livePlaybacks = new(
+                options.LivePlaybackCacheCapacity,
+                timeProvider);
         }
 
         internal void InvalidateAll()
         {
             _playbacks.InvalidateAll();
-
             _handles.InvalidateAll();
+            _livePlaybacks.InvalidateAll();
         }
 
         internal void Clear()
         {
             _playbacks.Clear();
-
             _handles.Clear();
+            _livePlaybacks.Clear();
         }
 
         internal RefreshStamp BeginPlaybackRefresh()
         {
             return _playbacks.BeginRefresh();
+        }
+
+        internal RefreshStamp BeginLivePlaybackRefresh()
+        {
+            return _livePlaybacks.BeginRefresh();
         }
 
         internal RefreshStamp BeginHandleRefresh()
@@ -126,17 +144,34 @@ namespace TitanControl.WebAPI.State
                 InvalidatePlayback(titanId, endpoint);
 
                 InvalidateHandle(titanId, endpoint);
+                InvalidateLivePlaybackTarget(titanId);
             }
         }
 
         internal void InvalidatePlaybacks()
         {
             _playbacks.InvalidateAll();
+            _livePlaybacks.InvalidateAll();
         }
 
         internal void InvalidateHandles()
         {
             _handles.InvalidateAll();
+        }
+
+        internal void InvalidateLivePlaybackTarget(int titanId)
+        {
+            foreach (var endpoint in Enum.GetValues<TitanEndpoint>())
+            {
+                // Currently known Titan output streams.
+                for (int stream = 0; stream < 3; stream++)
+                {
+                    InvalidateLivePlayback(
+                        titanId,
+                        stream,
+                        endpoint);
+                }
+            }
         }
 
         #region Playbacks
@@ -209,6 +244,74 @@ namespace TitanControl.WebAPI.State
         {
             _playbacks.Invalidate(
                 (endpoint, titanId));
+        }
+
+        #endregion
+
+        #region Live Playbacks
+
+        internal bool UpdateLivePlayback(
+            LivePlaybackInformation information,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
+            RefreshStamp? stamp = null)
+        {
+            ArgumentNullException.ThrowIfNull(information);
+
+            var snapshot = LivePlaybackSnapshot.FromModel(information);
+
+            return _livePlaybacks.TrySet(
+                (endpoint, snapshot.TitanId, snapshot.Stream),
+                snapshot,
+                stamp ?? _livePlaybacks.BeginRefresh(),
+                out _,
+                out _);
+        }
+
+        public LivePlaybackSnapshot? GetLivePlayback(
+            int titanId,
+            int stream = 0,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            return _livePlaybacks.TryGet(
+                (endpoint, titanId, stream),
+                out var entry)
+                    ? entry?.Value
+                    : null;
+        }
+
+        public LivePlaybackSnapshot[] GetLivePlaybacks(
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            return _livePlaybacks.GetKeyedEntries()
+                .Where(pair => pair.Key.Endpoint == endpoint)
+                .Select(pair => pair.Value.Value)
+                .ToArray();
+        }
+
+        public CacheStatus GetLivePlaybackStatus(
+            int titanId,
+            out CacheEntry<LivePlaybackSnapshot>? entry,
+            int stream = 0,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            return _livePlaybacks.GetStatus(
+                (endpoint, titanId, stream),
+                _options.LivePlaybackMaximumAge,
+                out entry);
+        }
+
+        internal void InvalidateLivePlayback(
+            int titanId,
+            int stream = 0,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            _livePlaybacks.Invalidate(
+                (endpoint, titanId, stream));
+        }
+
+        internal void InvalidateLivePlaybacks()
+        {
+            _livePlaybacks.InvalidateAll();
         }
 
         #endregion

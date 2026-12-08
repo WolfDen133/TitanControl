@@ -1,14 +1,15 @@
-using TitanControl.WebAPI.State;
-using TitanControl.WebAPI.Dispatching.Scheduling;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using TitanControl.WebAPI.Data;
 using TitanControl.WebAPI.Data.Model;
-using TitanControl.WebAPI.Queue;
-using TitanControl.WebAPI.Transport;
 using TitanControl.WebAPI.Dispatching;
+using TitanControl.WebAPI.Dispatching.Scheduling;
+using TitanControl.WebAPI.Queue;
+using TitanControl.WebAPI.State;
+using TitanControl.WebAPI.State.Caching;
+using TitanControl.WebAPI.Transport;
 
 namespace TitanControl.WebAPI
 {
@@ -41,12 +42,43 @@ namespace TitanControl.WebAPI
                         : $"titan/handles/{Uri.EscapeDataString(handleGroupId)}/{pageIndex}";
                 if (verbose) path += "?verbose=true";
                 var stamp = _state.BeginHandleRefresh();
-                var handles = await _transport.GetJsonAsync<Handle[]>(path, token, endpoint: endpoint).ConfigureAwait(false);
+
+                var liveStamp = verbose
+                    ? _state.BeginLivePlaybackRefresh()
+                    : (RefreshStamp?)null;
+
+                var handles = await _transport
+                    .GetJsonAsync<Handle[]>(
+                        path,
+                        token,
+                        endpoint: endpoint)
+                    .ConfigureAwait(false);
+
                 if (handles is not null)
+                {
                     _state.UpdateHandles(
                         handles,
                         endpoint,
                         stamp);
+
+                    if (verbose)
+                    {
+                        foreach (var handle in handles)
+                        {
+                            var information =
+                                handle.GetLivePlaybackInformation();
+
+                            if (information is not null)
+                            {
+                                _state.UpdateLivePlayback(
+                                    information,
+                                    endpoint,
+                                    liveStamp);
+                            }
+                        }
+                    }
+                }
+
                 return handles;
             },
             priority: ordered || endpoint == TitanEndpoint.Interactive ? TaskPriority.High : TaskPriority.Normal,

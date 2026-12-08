@@ -137,6 +137,7 @@
 
       
 
+      <Canvas x:Name="PreviewCanvas" IsHitTestVisible="False" ZIndex="39"/>
       <Canvas x:Name="SelectionCanvas" IsHitTestVisible="False" ZIndex="40">
            <Border x:Name="Selection" 
                    Opacity="0" 

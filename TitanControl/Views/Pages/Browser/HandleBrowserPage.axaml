@@ -147,6 +147,7 @@
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                           <controls:IconButton 
+                              IsVisible="{Binding Mode, Converter={StaticResource EnumMatchConverter}, ConverterParameter='Import'}"
                               Text="{Binding ButtonText}"
                               BorderBrush="{DynamicResource BorderBrush}"
                               Command="{Binding SelectCommand}">
