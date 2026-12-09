@@ -16,7 +16,7 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
 
         public LegendEditorModel(PropertyEditorContext context) : base(context)
         {
-            _legend = Editing.Control.Legend;
+            _legend = Editing.Control.Legend ?? string.Empty;
         }
 
         public bool ShowLegend
@@ -36,8 +36,7 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
             get => _legend;
             set
             {
-                if (value == null || 
-                    value == _legend)
+                if (value == null)
                     return;
 
                 _legend = value;
@@ -49,7 +48,7 @@ namespace TitanControl.ViewModels.Page.Options.Property.Editor.Appearance
             ShowLegend;
 
         public bool CanChooseValue =>
-            ShowLegend && LegendOverride != null;
+            Editing.CanInputLegend;
 
         public AppearanceType[] Sources { get; } =
             Enum.GetValues<AppearanceType>();

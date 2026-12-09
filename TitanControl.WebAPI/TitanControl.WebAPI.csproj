@@ -7,11 +7,8 @@
   </PropertyGroup>
 
  <ItemGroup>
-   <Compile Remove="NewFolder\**" />
    <Compile Remove="State\NewFolder\**" />
-   <EmbeddedResource Remove="NewFolder\**" />
    <EmbeddedResource Remove="State\NewFolder\**" />
-   <None Remove="NewFolder\**" />
    <None Remove="State\NewFolder\**" />
  </ItemGroup>
 

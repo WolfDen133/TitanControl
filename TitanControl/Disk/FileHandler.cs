@@ -18,6 +18,12 @@ namespace TitanControl.Disk
     {
         private const string LoggingCategory = "FileHandler";
 
+        /// <summary>
+        /// Development/testing only. Set before initialization and keep unchanged
+        /// for the lifetime of the file handler. JSON deserialization still applies.
+        /// </summary>
+        public static bool DisableSchemaValidation { get; set; } = false;
+
         private const string SessionRecord = "sessionRecord.json";
         private const string WorkspaceRecord = "workspaceRecord.json";
         private const string ConfigRecord = "config.json";
@@ -98,7 +104,10 @@ namespace TitanControl.Disk
                 Log.Information("Disk initialization started.", LoggingCategory);
 
                 EnsureDirectoriesExist();
-                LoadSchemas();
+                if (DisableSchemaValidation)
+                    Log.Warning("JSON schema validation is disabled. Schema-based migration is bypassed.", LoggingCategory);
+                else
+                    LoadSchemas();
                 await EnsureFilesExistAsync().ConfigureAwait(false);
                 await AttemptUpgradeAsync().ConfigureAwait(false);
 
@@ -304,7 +313,7 @@ namespace TitanControl.Disk
                 (JsonSchema currentSchema, JsonSchema oldSchema) = GetSchemas(modelType);
                 string raw = await File.ReadAllTextAsync(normalizedPath).ConfigureAwait(false);
 
-                if (_modelLoader.IsValid(raw, currentSchema))
+                if (DisableSchemaValidation || _modelLoader.IsValid(raw, currentSchema))
                 {
                     T model = (T)_modelLoader.ParseAndValidate(
                         modelType,

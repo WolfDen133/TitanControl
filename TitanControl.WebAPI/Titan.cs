@@ -33,9 +33,9 @@ namespace TitanControl.WebAPI
 
         private readonly HttpClient _http;
         private readonly HttpClient? _interactiveHttp;
-        private readonly SocketsHttpHandler _httpHandler;
         private readonly TitanHttpTransport _transport;
         private readonly TitanCommandDispatcher _dispatcher;
+        private readonly object _connectionSync = new();
 
         private int _disposed;
 
@@ -53,6 +53,7 @@ namespace TitanControl.WebAPI
 
         public TitanStateCache State { get; }
 
+        public event EventHandler<TitanConnectionChangedEventArgs>? ConnectionChanged;
 
         public IPAddress Address => 
             IPAddress.Parse(_http.BaseAddress?.Host ?? "0.0.0.0");
@@ -104,7 +105,8 @@ namespace TitanControl.WebAPI
             TitanStateOptions? stateOptions = null)
         {
             ArgumentNullException.ThrowIfNull(consoleAddress);
-            localInterfaceAddress ??= GetDefaultIPv4Address();
+            localInterfaceAddress ??=
+                ResolveLocalInterface(consoleAddress, port);
 
             if (consoleAddress.AddressFamily != localInterfaceAddress.AddressFamily)
             {
@@ -113,21 +115,15 @@ namespace TitanControl.WebAPI
                     "must use the same address family.");
             }
 
-            LocalInterface =
-                localInterfaceAddress ??
-                ResolveLocalInterface(consoleAddress, port);
+            LocalInterface = localInterfaceAddress;
 
-            TransportOptions =
-                transportOptions ?? new TitanTransportOptions();
+            TransportOptions = transportOptions ?? new TitanTransportOptions();
             
-            DispatcherOptions =
-                dispatcherOptions ?? new TitanDispatcherOptions();
+            DispatcherOptions = dispatcherOptions ?? new TitanDispatcherOptions();
 
-            StateOptions =
-                stateOptions ?? new TitanStateOptions();
+            StateOptions = stateOptions ?? new TitanStateOptions();
 
-            State = new TitanStateCache(
-                StateOptions);
+            State = new TitanStateCache(StateOptions);
 
             if (DispatcherOptions.EnableConcurrentBackgroundQueries &&
                 TransportOptions.MaxConnectionsPerServer < 2)
@@ -136,15 +132,6 @@ namespace TitanControl.WebAPI
                     "Concurrent background execution requires " +
                     "at least two HTTP connections per server.");
             }
-
-            string protocol = https ? "https" : "http";
-
-            _httpHandler = CreateHandler(LocalInterface, TransportOptions);
-
-            var timingHandler = new TimingHandler(Diagnostics)
-            {
-                InnerHandler = _httpHandler
-            };
 
             _http = TitanHttpClientFactory.Create(
                 consoleAddress,
@@ -199,54 +186,6 @@ namespace TitanControl.WebAPI
             Polling = new TitanPollingService(
                 this,
                 StateOptions.Polling);
-        }
-
-        private static SocketsHttpHandler CreateHandler(
-            IPAddress localInterfaceAddress,
-            TitanTransportOptions options)
-        {
-            return new SocketsHttpHandler
-            {
-                ConnectTimeout = options.ConnectionTimeout,
-                MaxConnectionsPerServer = options.MaxConnectionsPerServer,
-                PooledConnectionIdleTimeout = options.PooledConnectionIdleTimeout,
-
-                ConnectCallback = async (
-                    context,
-                    cancellationToken) =>
-                {
-                    var socket = new Socket(
-                        localInterfaceAddress.AddressFamily,
-                        SocketType.Stream,
-                        ProtocolType.Tcp)
-                    {
-                        NoDelay = true
-                    };
-
-                    try
-                    {
-                        // Port 0 means Windows chooses an available
-                        // ephemeral source port.
-                        socket.Bind(
-                            new IPEndPoint(
-                                localInterfaceAddress,
-                                0));
-
-                        await socket.ConnectAsync(
-                            context.DnsEndPoint,
-                            cancellationToken);
-
-                        return new NetworkStream(
-                            socket,
-                            ownsSocket: true);
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                }
-            };
         }
 
         public void Start()
@@ -309,16 +248,27 @@ namespace TitanControl.WebAPI
 
                 try
                 {
-                    ConnectedDevice = 
-                        await _transport.GetJsonAsync<Device>(
-                            "titan/get/2/Titan/DeviceInfo",
-                            token,
-                            timeout: TimeSpan.FromSeconds(2))
+                    var device = await _transport.GetJsonAsync<Device>(
+                        "titan/get/2/Titan/DeviceInfo",
+                        token,
+                        timeout: TimeSpan.FromSeconds(2))
                         .ConfigureAwait(false);
 
+                    if (device is null)
+                    {
+                        ConnectedDevice = null;
+
+                        return RecordConnectionResult(
+                            TitanConnectionStatus.InvalidResponse,
+                            started,
+                            "Titan returned an empty device response.");
+                    }
+
+                    ConnectedDevice = device;
+
                     return RecordConnectionResult(
-                    TitanConnectionStatus.Connected,
-                    started);
+                        TitanConnectionStatus.Connected,
+                        started);
                 }
                 catch (Exception ex)
                     when (ex is HttpRequestException or
@@ -353,19 +303,10 @@ namespace TitanControl.WebAPI
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0)
-                return;
-
-            try
-            {
-                _dispatcher.Dispose();
-            }
-            finally
-            {
-                _http.Dispose();
-            }
-
-            GC.SuppressFinalize(this);
+            DisposeAsync()
+                .AsTask()
+                .GetAwaiter()
+                .GetResult();
         }
 
         public async ValueTask DisposeAsync()
@@ -375,41 +316,24 @@ namespace TitanControl.WebAPI
 
             try
             {
-                await _dispatcher.DisposeAsync()
+                await Polling.DisposeAsync()
                     .ConfigureAwait(false);
             }
             finally
             {
-                _interactiveHttp?.Dispose();
-                _http.Dispose();
+                try
+                {
+                    await _dispatcher.DisposeAsync()
+                        .ConfigureAwait(false);
+                }
+                finally
+                {
+                    _interactiveHttp?.Dispose();
+                    _http.Dispose();
+
+                    GC.SuppressFinalize(this);
+                }
             }
-
-            GC.SuppressFinalize(this);
-        }
-
-        private TitanConnectionResult RecordConnectionResult(
-            TitanConnectionStatus status,
-            long started,
-            string? message = null,
-            int? httpStatusCode = null)
-        {
-            var result = new TitanConnectionResult(
-                status,
-                DateTimeOffset.UtcNow,
-                Stopwatch.GetElapsedTime(started),
-                message,
-                httpStatusCode);
-
-            if (!result.IsConnected)
-            {
-                State.InvalidateAll();
-            }
-
-            Volatile.Write(
-                ref _lastConnectionResult,
-                result);
-
-            return result;
         }
 
         public Task<bool> IsEndpointAvailableAsync(
@@ -519,6 +443,74 @@ namespace TitanControl.WebAPI
             }
 
             return TitanConnectionStatus.TransportError;
+        }
+
+        private TitanConnectionResult RecordConnectionResult(
+            TitanConnectionStatus status,
+            long started,
+            string? message = null,
+            int? httpStatusCode = null)
+        {
+            var result = new TitanConnectionResult(
+                status,
+                DateTimeOffset.UtcNow,
+                Stopwatch.GetElapsedTime(started),
+                message,
+                httpStatusCode);
+
+            lock (_connectionSync)
+            {
+                var previous = LastConnectionResult;
+
+                if (!result.IsConnected &&
+                    (previous.IsConnected ||
+                     previous.Status == TitanConnectionStatus.Unknown))
+                {
+                    State.InvalidateAll();
+                }
+
+                Volatile.Write(
+                    ref _lastConnectionResult,
+                    result);
+
+                if (previous.Status != result.Status)
+                {
+                    PublishConnectionChange(previous, result);
+                }
+            }
+
+            return result;
+        }
+
+        private void PublishConnectionChange(
+            TitanConnectionResult previous,
+            TitanConnectionResult current)
+        {
+            var handlers = ConnectionChanged;
+
+            if (handlers is null)
+                return;
+
+            var args = new TitanConnectionChangedEventArgs(
+                previous,
+                current);
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                foreach (var handler in handlers.GetInvocationList())
+                {
+                    try
+                    {
+                        ((EventHandler<TitanConnectionChangedEventArgs>)
+                            handler)(this, args);
+                    }
+                    catch
+                    {
+                        // Subscriber failures must not interrupt
+                        // connection monitoring.
+                    }
+                }
+            });
         }
 
         public static IPAddress GetDefaultIPv4Address()

@@ -31,6 +31,9 @@ namespace TitanControl.WebAPI.State.Polling
         public TimeSpan LiveLocationDiscoveryInterval { get; init; }
             = TimeSpan.FromSeconds(5);
 
+        public TimeSpan ConnectionCheckInterval { get; init; }
+            = TimeSpan.FromSeconds(2);
+
         public int ControlQueuePressureThreshold { get; init; } = 4;
 
         public int MaximumSubscriptions { get; init; } = 256;

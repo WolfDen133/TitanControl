@@ -58,9 +58,8 @@ namespace TitanControl.ViewModels.Page.Options.Category
             set => ((FaderPropertyModel)Editing).Role = value;
         }
 
-        public bool KeyProfileEnabled => Editing is ButtonPropertyModel || 
-            (Editing is FaderPropertyModel faderProps && 
-             faderProps.ButtonEnabled);
+        public bool KeyProfileEnabled => Editing.Controls.Any(c => c is HandleButtonModel ||
+            c.Properties is TitanControl.Models.Control.Handle.Properties.FaderProperties fader && fader.ButtonEnabled);
 
         public ObservableCollection<FaderRole> Roles { get; } = [with(Enum.GetValues<FaderRole>())];
         public ObservableCollection<HandleKeyProfile> Profiles { get; } = [with(Enum.GetValues<HandleKeyProfile>())];

@@ -33,6 +33,12 @@ namespace TitanControl.WebAPI.State
             init;
         } = TimeSpan.FromSeconds(5);
 
+        public RuntimeInvalidationMode RuntimeInvalidationMode
+        {
+            get;
+            init;
+        } = RuntimeInvalidationMode.Conservative;
+
         public TitanPollingOptions Polling { get; init; } = new();
         public int LivePlaybackCacheCapacity { get; init; } = 4096;
 

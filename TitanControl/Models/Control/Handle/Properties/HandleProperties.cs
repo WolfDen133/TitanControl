@@ -39,7 +39,7 @@ namespace TitanControl.Models.Control.Handle.Properties
         public HandleKeyProfile KeyProfile
         {
             set => Set("keyProfile", value, nameof(KeyProfile));
-            get => Get<HandleKeyProfile>("keyProfile", HandleKeyProfile.None);
+            get => Get<HandleKeyProfile>("keyProfile", HandleKeyProfile.TimedFlash);
         }
 
         public bool ShowLegend

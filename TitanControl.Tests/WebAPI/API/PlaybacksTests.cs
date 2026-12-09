@@ -44,7 +44,7 @@ public class PlaybacksTests
         await api.GetPlayback(100).WaitAsync(Limit);
         var original = state.GetPlayback(100);
         h.Handler.Respond = (_, _) => Task.FromResult(FakeHttpHandler.Json("{}", HttpStatusCode.ServiceUnavailable));
-        await Assert.ThrowsAsync<HttpRequestException>(() => api.GetPlayback(100).WaitAsync(Limit));
+        await Assert.ThrowsAsync<TitanHttpResponseException>(() => api.GetPlayback(100).WaitAsync(Limit));
         Assert.NotNull(original);
         Assert.Same(original, state.GetPlayback(100));
     }

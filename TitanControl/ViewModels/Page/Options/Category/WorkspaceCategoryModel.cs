@@ -27,8 +27,8 @@ namespace TitanControl.ViewModels.Page.Options.Category
             Order = 0)]
         public bool IsLocked
         {
-            get => Editing.Properties.WorkspaceLocked;
-            set => Editing.Properties.WorkspaceLocked = value;
+            get => Editing.WorkspaceLocked;
+            set => Editing.WorkspaceLocked = value;
         }
 
         public Rectangle Location

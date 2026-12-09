@@ -27,6 +27,7 @@ namespace TitanControl.WebAPI.State
             LivePlaybackSnapshot> _livePlaybacks;
 
         private readonly TitanStateOptions _options;
+        private readonly TimeProvider _timeProvider;
 
         public int CachedPlaybackCount =>
             _playbacks.Count;
@@ -45,6 +46,9 @@ namespace TitanControl.WebAPI.State
             StateChangedEventArgs<HandleSnapshot>>?
             HandleChanged;
 
+        public event EventHandler<
+            StateChangedEventArgs<LivePlaybackSnapshot>>?
+            LivePlaybackChanged;
 
 
         internal TitanStateCache(
@@ -61,6 +65,7 @@ namespace TitanControl.WebAPI.State
             }
 
             _options = options;
+            _timeProvider = timeProvider ?? TimeProvider.System;
 
             _playbacks = new(
                 options.PlaybackCacheCapacity,
@@ -151,7 +156,6 @@ namespace TitanControl.WebAPI.State
         internal void InvalidatePlaybacks()
         {
             _playbacks.InvalidateAll();
-            _livePlaybacks.InvalidateAll();
         }
 
         internal void InvalidateHandles()
@@ -161,17 +165,56 @@ namespace TitanControl.WebAPI.State
 
         internal void InvalidateLivePlaybackTarget(int titanId)
         {
-            foreach (var endpoint in Enum.GetValues<TitanEndpoint>())
+            _livePlaybacks.InvalidateWhere(
+                key => key.TitanId == titanId);
+        }
+
+        internal void InvalidateRuntimeState()
+        {
+            _livePlaybacks.InvalidateAll();
+
+            // HandleSnapshot also contains Active and Selected.
+            _handles.InvalidateAll();
+        }
+
+        internal void InvalidateRuntimeTarget(int titanId)
+        {
+            foreach (var endpoint in
+                Enum.GetValues<TitanEndpoint>())
             {
-                // Currently known Titan output streams.
-                for (int stream = 0; stream < 3; stream++)
-                {
-                    InvalidateLivePlayback(
-                        titanId,
-                        stream,
-                        endpoint);
-                }
+                InvalidateHandle(titanId, endpoint);
             }
+
+            InvalidateLivePlaybackTarget(titanId);
+        }
+
+        internal void InvalidateRuntimeCommand(int? titanId)
+        {
+            if (_options.RuntimeInvalidationMode ==
+                    RuntimeInvalidationMode.Targeted &&
+                titanId is > 0)
+            {
+                InvalidateRuntimeTarget(titanId.Value);
+            }
+            else
+            {
+                InvalidateRuntimeState();
+            }
+        }
+
+        public CacheRefreshStatistics GetPlaybackRefreshStatistics()
+        {
+            return _playbacks.GetRefreshStatistics();
+        }
+
+        public CacheRefreshStatistics GetHandleRefreshStatistics()
+        {
+            return _handles.GetRefreshStatistics();
+        }
+
+        public CacheRefreshStatistics GetLivePlaybackRefreshStatistics()
+        {
+            return _livePlaybacks.GetRefreshStatistics();
         }
 
         #region Playbacks
@@ -257,14 +300,35 @@ namespace TitanControl.WebAPI.State
         {
             ArgumentNullException.ThrowIfNull(information);
 
-            var snapshot = LivePlaybackSnapshot.FromModel(information);
+            var snapshot =
+                LivePlaybackSnapshot.FromModel(information);
 
-            return _livePlaybacks.TrySet(
+            if (!_livePlaybacks.TrySet(
                 (endpoint, snapshot.TitanId, snapshot.Stream),
                 snapshot,
                 stamp ?? _livePlaybacks.BeginRefresh(),
-                out _,
-                out _);
+                out var previous,
+                out var current))
+            {
+                return false;
+            }
+
+            if (previous is null ||
+                previous.Invalidated ||
+                _timeProvider.GetElapsedTime(previous.Timestamp) >=
+                    _options.LivePlaybackMaximumAge ||
+                !snapshot.ContentEquals(previous.Value))
+            {
+                PublishChange(
+                    LivePlaybackChanged,
+                    new StateChangedEventArgs<LivePlaybackSnapshot>(
+                        endpoint,
+                        snapshot.TitanId,
+                        previous,
+                        current!));
+            }
+
+            return true;
         }
 
         public LivePlaybackSnapshot? GetLivePlayback(

@@ -65,6 +65,8 @@ public partial class App : Application
     {
         Log.Information("Initializing TitanControl Application", LoggingCategory);
 
+        FileHandler.DisableSchemaValidation = true;
+
         var fileHandler = new FileHandler();
         var workspaceService = new WorkspaceService(new WorkspaceRepository(fileHandler));
         var sessionService = new SessionService(new SessionRepository(fileHandler), workspaceService);

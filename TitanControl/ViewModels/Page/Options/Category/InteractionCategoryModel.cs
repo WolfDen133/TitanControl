@@ -102,7 +102,8 @@ namespace TitanControl.ViewModels.Page.Options.Category
         { get; } = [.. Enum.GetValues<FaderInteraction>()];
 
         public bool SensitivityEnabled => 
-            Interaction == FaderInteraction.Relative;
+            Editing.Controls.Any(c => c.Properties is FaderProperties fader &&
+                fader.Interaction == FaderInteraction.Relative);
 
         public IReadOnlyList<FaderRole> AvailableFaderRoles =>
             Editing is FaderPropertyModel fader
@@ -112,6 +113,6 @@ namespace TitanControl.ViewModels.Page.Options.Category
         public bool HasFaderRoles =>
             AvailableFaderRoles.Count > 0;
 
-        public bool Enabled => !IsLocked;
+        public bool Enabled => Editing.Controls.Any(c => c is HandleFaderModel && !c.Properties.InteractionLocked);
     }
 }

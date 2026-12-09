@@ -11,52 +11,61 @@ using TitanControl.WebAPI.Data;
 
 namespace TitanControl.ViewModels.Page.Options.Property.Control
 {
-    public sealed class FaderPropertyModel(HandleControlModel editing) : ControlPropertyModel(editing)
+    public sealed class FaderPropertyModel : ControlPropertyModel
     {
+        public FaderPropertyModel(HandleControlModel editing) : base(editing) { }
+        public FaderPropertyModel(IEnumerable<HandleControlModel> editing) : base(editing) { }
+
+        private IEnumerable<HandleControlModel> Faders => Controls.Where(c => c is HandleFaderModel);
+        private IEnumerable<FaderProperties> FaderSettings => Faders.Select(c => (FaderProperties)c.Properties);
+        private FaderProperties FirstFader => FaderSettings.First();
         public HandleKeyProfile ButtonKeyProfile
         {
-            get => Properties.KeyProfile;
-            set => Properties.KeyProfile = value;
+            get => FirstFader.KeyProfile;
+            set { foreach (var properties in FaderSettings) properties.KeyProfile = value; }
         }
 
         public double Sensitivity
         {
-            get => ((FaderProperties)Properties).Sensitivity;
-            set => ((FaderProperties)Properties).Sensitivity =
-                Math.Clamp(value, 0.25, 2.5);
+            get => FirstFader.Sensitivity;
+            set { foreach (var properties in FaderSettings) properties.Sensitivity = Math.Clamp(value, 0.25, 2.5); }
         }
 
         public FaderInteraction Interaction
         {
-            get => ((FaderProperties)Properties).Interaction;
-            set => ((FaderProperties)Properties).Interaction = value;
+            get => FirstFader.Interaction;
+            set { foreach (var properties in FaderSettings) properties.Interaction = value; }
         }
 
 
         public FaderRole Role
         {
-            get => ((FaderProperties)Properties).Role;
+            get => FirstFader.Role;
             set
             {
-                if (AvailableFaderRoles.Contains(value))
-                    ((FaderProperties)Properties).Role = value;
+                foreach (var fader in Faders)
+                    if (RolesFor(fader.HandleType).Contains(value))
+                        ((FaderProperties)fader.Properties).Role = value;
             }
         }
 
         public FaderCurve Curve
         {
-            get => ((FaderProperties)Properties).Curve;
-            set => ((FaderProperties)Properties).Curve = value;
+            get => FirstFader.Curve;
+            set { foreach (var properties in FaderSettings) properties.Curve = value; }
         }
 
         public bool ButtonEnabled
         {
-            get => ((FaderProperties)Properties).ButtonEnabled;
-            set => ((FaderProperties)Properties).ButtonEnabled = value;
+            get => FirstFader.ButtonEnabled;
+            set { foreach (var properties in FaderSettings) properties.ButtonEnabled = value; }
         }
 
         public IReadOnlyList<FaderRole> AvailableFaderRoles =>
-            HandleType switch
+            Faders.SelectMany(fader => RolesFor(fader.HandleType)).Distinct().ToArray();
+
+        private static IReadOnlyList<FaderRole> RolesFor(HandleType type) =>
+            type switch
             {
                 HandleType.Cue =>
                 [

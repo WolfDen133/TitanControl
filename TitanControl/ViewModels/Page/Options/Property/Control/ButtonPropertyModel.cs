@@ -10,6 +10,9 @@ using TitanControl.WebAPI.Data;
 
 namespace TitanControl.ViewModels.Page.Options.Property.Control
 {
-    public sealed class ButtonPropertyModel(HandleControlModel editing) : ControlPropertyModel(editing)
-    { }
+    public sealed class ButtonPropertyModel : ControlPropertyModel
+    {
+        public ButtonPropertyModel(HandleControlModel editing) : base(editing) { }
+        public ButtonPropertyModel(IEnumerable<HandleControlModel> editing) : base(editing) { }
+    }
 }

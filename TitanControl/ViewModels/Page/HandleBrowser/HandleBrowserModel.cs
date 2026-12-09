@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TitanControl.Events;
+using TitanControl.Helper;
 using TitanControl.Logging;
 using TitanControl.Models.Workspace;
 using TitanControl.Services.Session;
@@ -131,8 +132,8 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
             OnPropertyChanged(nameof(TotalCount));
             OnPropertyChanged(nameof(CountDisplay));
 
-            if (Handles.Count > 0)
-                await ShowHandles(Handles.FirstOrDefault()!.Handle.Type);
+            if (HandleCount.Count > 0)
+                await ShowHandles(HandleCount.FirstOrDefault()!.Type);
         }
         
         private async Task RegisterHandles()
@@ -146,12 +147,13 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
             {
                 var ex = new InvalidDataException("Handles returned null");
                 Log.Error(ex, $"Could get models as the no handles were returned", LoggingCategory);
-                throw ex;
+                throw ex; 
             }
 
             foreach (var handle in handles)
             {
-                if (handle is null)
+                if (handle is null 
+                    || !HandleHelper.IsValidHandleType(handle.Type))
                     continue;
 
                 _handles.Add(new HandleEntry { Handle = handle });
@@ -165,6 +167,12 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
                     Count = group.Count()
                 });
             }
+
+            HandleCount.Insert(0, new HandleCount
+            {
+                Type = HandleType.None,
+                Count = _handles.Count
+            });
 
             OnPropertyChanged(nameof(Count));
             OnPropertyChanged(nameof(TotalCount));
@@ -181,7 +189,7 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
 
         public Task ShowTypeHandles(HandleType type)
         {
-            Handles = [.. _handles.Where(h => h.Handle.Type == type)];
+            Handles = type is HandleType.None ? [.. _handles] : [.. _handles.Where(h => h.Handle.Type == type)];
             CurrentTab = type;
 
             OnPropertyChanged(nameof(Count));

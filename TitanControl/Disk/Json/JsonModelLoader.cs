@@ -44,7 +44,7 @@ namespace TitanControl.Disk.Json
                     nameof(type));
             }
 
-            if (!IsValid(json, schema))
+            if (!FileHandler.DisableSchemaValidation && !IsValid(json, schema))
             {
                 var ex = new InvalidDataException($"Specified JSON is invald.");
                 Log.Error(ex, $"JSON could not be validated.", LoggingCategory);

@@ -21,8 +21,20 @@ namespace TitanControl.Helper
                 HandleType.Rate => "Rate",
                 HandleType.PlaybackGroup => "Playback Group",
                 _ => "Unknown"
-
             };
+        }
+
+        public static bool IsValidHandleType(HandleType type)
+        {
+            return
+                type is HandleType.Cue ||
+                type is HandleType.CueList ||
+                type is HandleType.Chase ||
+                type is HandleType.Group ||
+                type is HandleType.Macro ||
+                type is HandleType.Master ||
+                type is HandleType.Rate ||
+                type is HandleType.Palette;
         }
     }
 }

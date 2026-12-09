@@ -48,7 +48,7 @@ public class TitanHttpTransportEndpointTests
         using var interactive = Client(interactiveHandler);
         var transport = new TitanHttpTransport(normal, new(), new(), interactive);
         interactiveHandler.Respond = (_, _) => Task.FromResult(FakeHttpHandler.Json("{}", System.Net.HttpStatusCode.ServiceUnavailable));
-        await Assert.ThrowsAsync<HttpRequestException>(() => transport.ExecuteCommandAsync("test", default, endpoint: TitanEndpoint.Interactive).WaitAsync(Limit));
+        await Assert.ThrowsAsync<TitanHttpResponseException>(() => transport.ExecuteCommandAsync("test", default, endpoint: TitanEndpoint.Interactive).WaitAsync(Limit));
         Assert.Single(interactiveHandler.Requests);
         Assert.Empty(normalHandler.Requests);
     }

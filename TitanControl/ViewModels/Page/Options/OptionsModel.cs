@@ -58,15 +58,15 @@ namespace TitanControl.ViewModels.Page.Options
             }
         }
 
+        public IReadOnlyList<HandleControlModel> SelectedControls { get; private set; } = [];
+
         public ObservableCollection<BaseCategoryModel> Categories { get; set; } = [];
 
         public event EventHandler<DialogClosedEventArgs>? DialogClosed;
 
         public override async Task OnOpenAsync()
         {
-            SelectedControl = (HandleControlModel)_workspace.SelectedControls.FirstOrDefault()!;
-
-            ConstructProperties(SelectedControl);
+            ConstructProperties(_workspace.SelectedControls.OfType<HandleControlModel>());
 
             await base.OnOpenAsync();
         }
@@ -79,23 +79,23 @@ namespace TitanControl.ViewModels.Page.Options
             Clear();
         }
 
-        public void ConstructProperties(HandleControlModel control)
+        public void ConstructProperties(HandleControlModel control) => ConstructProperties(new[] { control });
+
+        public void ConstructProperties(IEnumerable<HandleControlModel> controls)
         {
             var previousCategory = SelectedCategory?.GetType(); 
 
             Clear();
 
-            _editing = control switch
-            {
-                HandleButtonModel button =>
-                    new ButtonPropertyModel(button),
+            SelectedControls = controls.Distinct().ToArray();
+            OnPropertyChanged(nameof(SelectedControls));
+            SelectedControl = SelectedControls.FirstOrDefault();
+            if (SelectedControl is null)
+                return;
 
-                HandleFaderModel fader =>
-                    new FaderPropertyModel(fader),
-
-                _ => throw new NotSupportedException(
-                    "Unsupported control properties.")
-            };
+            _editing = SelectedControls.Any(c => c is HandleFaderModel)
+                ? new FaderPropertyModel(SelectedControls)
+                : new ButtonPropertyModel(SelectedControls);
 
             Categories.Add(new HandleCategoryModel(_editing));
             Categories.Add(new AppearanceCategoryModel(_editing));
@@ -121,6 +121,9 @@ namespace TitanControl.ViewModels.Page.Options
 
             _editing?.Dispose();
             _editing = null;
+            SelectedControls = [];
+            OnPropertyChanged(nameof(SelectedControls));
+            SelectedControl = null;
         }
 
         [RelayCommand]

@@ -60,6 +60,12 @@ public class RealTitanLivePlaybackTests
     private static readonly int MaximumAgeMs =
         ReadSetting("TITAN_MAXIMUM_AGE_MS", 1000);
 
+    private static readonly RuntimeInvalidationMode
+    InvalidationMode =
+        Environment.GetEnvironmentVariable(
+            "TITAN_TARGETED_INVALIDATION") == "1"
+                ? RuntimeInvalidationMode.Targeted
+                : RuntimeInvalidationMode.Conservative;
 
 
     private static int ReadSetting(string name, int fallback)
@@ -172,6 +178,8 @@ public class RealTitanLivePlaybackTests
 
                 LivePlaybackMaximumAge =
                     TimeSpan.FromMilliseconds(MaximumAgeMs),
+
+                RuntimeInvalidationMode = InvalidationMode,
 
                 Polling = new TitanPollingOptions
                 {
@@ -307,6 +315,8 @@ public class RealTitanLivePlaybackTests
 
             int commandCount = 0;
             int commandExceptions = 0;
+
+            var initialCacheStatistics = titan.State.GetLivePlaybackRefreshStatistics();
 
             var measurement = Stopwatch.StartNew();
 
@@ -461,6 +471,26 @@ public class RealTitanLivePlaybackTests
                 titan.Diagnostics.PollingDeferrals -
                 initialPollingDeferrals;
 
+            var finalCacheStatistics =
+                titan.State.GetLivePlaybackRefreshStatistics();
+
+            long accepted =
+                finalCacheStatistics.Accepted -
+                initialCacheStatistics.Accepted;
+
+            long rejectedGeneration =
+                finalCacheStatistics.RejectedGeneration -
+                initialCacheStatistics.RejectedGeneration;
+
+            long rejectedSequence =
+                finalCacheStatistics.RejectedSequence -
+                initialCacheStatistics.RejectedSequence;
+
+            long total =
+                accepted +
+                rejectedGeneration +
+                rejectedSequence;
+
             // Output results.
             _output.WriteLine(
                 "====================================");
@@ -559,6 +589,25 @@ public class RealTitanLivePlaybackTests
             }
 
             _output.WriteLine("");
+            _output.WriteLine("CACHE CONSISTENCY");
+
+            _output.WriteLine(
+                $"Invalidation mode: {InvalidationMode}");
+
+            _output.WriteLine(
+                $"Accepted refreshes: {accepted}");
+
+            _output.WriteLine(
+                $"Rejected generation: {rejectedGeneration}");
+
+            _output.WriteLine(
+                $"Rejected sequence: {rejectedSequence}");
+
+            _output.WriteLine(
+                $"Cache acceptance: " +
+                $"{(total == 0 ? 0 : accepted * 100d / total):F3}%");
+
+            _output.WriteLine("");
             _output.WriteLine("STALE STATE ANALYSIS");
 
             _output.WriteLine(
@@ -603,6 +652,7 @@ public class RealTitanLivePlaybackTests
             WriteStatistics(
                 "COMMAND COMPLETION LATENCY",
                 commandLatencies);
+
 
             _output.WriteLine("");
             _output.WriteLine("FINAL STATE");

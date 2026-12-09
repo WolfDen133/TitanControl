@@ -20,13 +20,29 @@ namespace TitanControl.WebAPI.State.Caching
             _entries = new();
 
         private readonly TimeProvider _timeProvider;
+        private readonly Dictionary<TKey, long> _keyFences = new();
 
         private readonly int _capacity;
 
         private long _revision;
         private long _generation;
         private long _refreshSequence;
-        private long _lastAcceptedRefresh;
+
+        private long _acceptedRefreshes;
+
+        private long _rejectedGeneration;
+
+        private long _rejectedSequence;
+
+        internal long AcceptedRefreshes =>
+            Interlocked.Read(ref _acceptedRefreshes);
+
+        internal long RejectedGeneration =>
+            Interlocked.Read(ref _rejectedGeneration);
+
+        internal long RejectedSequence =>
+            Interlocked.Read(ref _rejectedSequence);
+
 
         internal StateCache(
             int capacity = 1024,
@@ -52,29 +68,17 @@ namespace TitanControl.WebAPI.State.Caching
         }
 
 
-        internal CacheEntry<TValue> Set(
-            TKey key,
-            TValue value)
+        internal CacheEntry<TValue> Set(TKey key, TValue value)
         {
             ArgumentNullException.ThrowIfNull(value);
 
             lock (_sync)
             {
-                if (!_entries.ContainsKey(key) &&
-                    _entries.Count >= _capacity)
-                {
-                    EvictOldest();
-                }
+                AdvanceKeyFence(
+                    key,
+                    ++_refreshSequence);
 
-                var entry = new CacheEntry<TValue>(
-                    value,
-                    _timeProvider.GetUtcNow(),
-                    _timeProvider.GetTimestamp(),
-                    ++_revision);
-
-                _entries[key] = entry;
-
-                return entry;
+                return WriteEntry(key, value);
             }
         }
 
@@ -85,24 +89,38 @@ namespace TitanControl.WebAPI.State.Caching
             out CacheEntry<TValue>? previous,
             out CacheEntry<TValue>? current)
         {
+            ArgumentNullException.ThrowIfNull(value);
+
             lock (_sync)
             {
                 previous = null;
                 current = null;
 
-                if (stamp.Generation != _generation ||
-                    stamp.Sequence < _lastAcceptedRefresh)
+                if (stamp.Generation != _generation)
                 {
+                    Interlocked.Increment(
+                        ref _rejectedGeneration);
+
                     return false;
                 }
 
-                _entries.TryGetValue(
-                    key,
-                    out previous);
+                if (_keyFences.TryGetValue(
+                        key, out long fence) &&
+                    stamp.Sequence <= fence)
+                {
+                    Interlocked.Increment(
+                        ref _rejectedSequence);
 
-                current = Set(key, value);
+                    return false;
+                }
 
-                _lastAcceptedRefresh = stamp.Sequence;
+                _entries.TryGetValue(key, out previous);
+
+                AdvanceKeyFence(key, stamp.Sequence);
+
+                current = WriteEntry(key, value);
+
+                Interlocked.Increment(ref _acceptedRefreshes);
 
                 return true;
             }
@@ -118,6 +136,39 @@ namespace TitanControl.WebAPI.State.Caching
                     key,
                     out entry);
             }
+        }
+
+        private CacheEntry<TValue> WriteEntry(TKey key, TValue value)
+        {
+            if (!_entries.ContainsKey(key) &&
+                _entries.Count >= _capacity)
+            {
+                EvictOldest();
+            }
+
+            var entry = new CacheEntry<TValue>(
+                value,
+                _timeProvider.GetUtcNow(),
+                _timeProvider.GetTimestamp(),
+                ++_revision);
+
+            _entries[key] = entry;
+
+            return entry;
+        }
+
+        private void AdvanceKeyFence(TKey key, long sequence)
+        {
+            if (!_keyFences.ContainsKey(key) &&
+                _keyFences.Count >= _capacity)
+            {
+                // Conservatively reject outstanding responses
+                // before forgetting any ordering history.
+                _generation++;
+                _keyFences.Clear();
+            }
+
+            _keyFences[key] = sequence;
         }
 
         internal CacheStatus GetStatus(
@@ -173,22 +224,11 @@ namespace TitanControl.WebAPI.State.Caching
         {
             lock (_sync)
             {
-                _generation++;
-                if (!_entries.TryGetValue(
+                AdvanceKeyFence(
                     key,
-                    out var entry))
-                {
-                    return false;
-                }
+                    ++_refreshSequence);
 
-                _entries[key] = entry with
-                {
-                    Invalidated = true,
-
-                    Revision = ++_revision
-                };
-
-                return true;
+                return MarkInvalidated(key);
             }
         }
 
@@ -197,23 +237,66 @@ namespace TitanControl.WebAPI.State.Caching
             lock (_sync)
             {
                 _generation++;
+
+                _keyFences.Clear();
+
                 foreach (var key in _entries.Keys.ToArray())
                 {
-                    _entries[key] = _entries[key] with
-                    {
-                        Invalidated = true,
-
-                        Revision = ++_revision
-                    };
+                    MarkInvalidated(key);
                 }
             }
         }
+
+        internal int InvalidateWhere(Func<TKey, bool> predicate)
+        {
+            ArgumentNullException.ThrowIfNull(predicate);
+
+            lock (_sync)
+            {
+                var keys = _entries.Keys
+                    .Where(predicate)
+                    .ToArray();
+
+                // Protect against outstanding responses containing
+                // matching keys that have not been cached yet.
+                _generation++;
+                _keyFences.Clear();
+
+                foreach (var key in keys)
+                {
+                    MarkInvalidated(key);
+                }
+
+                return keys.Length;
+            }
+        }
+
+        private bool MarkInvalidated(TKey key)
+        {
+            if (!_entries.TryGetValue(
+                key, out var entry))
+            {
+                return false;
+            }
+
+            _entries[key] = entry with
+            {
+                Invalidated = true,
+                Revision = ++_revision
+            };
+
+            return true;
+        }
+
 
         internal bool Remove(TKey key)
         {
             lock (_sync)
             {
-                _generation++;
+                AdvanceKeyFence(
+                    key,
+                    ++_refreshSequence);
+
                 return _entries.Remove(key);
             }
         }
@@ -223,7 +306,9 @@ namespace TitanControl.WebAPI.State.Caching
             lock (_sync)
             {
                 _generation++;
+
                 _entries.Clear();
+                _keyFences.Clear();
             }
         }
 
@@ -232,6 +317,17 @@ namespace TitanControl.WebAPI.State.Caching
             lock (_sync)
             {
                 return _entries.Values.ToArray();
+            }
+        }
+
+        internal CacheRefreshStatistics GetRefreshStatistics()
+        {
+            lock (_sync)
+            {
+                return new CacheRefreshStatistics(
+                    _acceptedRefreshes,
+                    _rejectedGeneration,
+                    _rejectedSequence);
             }
         }
 

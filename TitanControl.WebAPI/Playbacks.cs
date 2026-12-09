@@ -9,6 +9,7 @@ using TitanControl.WebAPI.Dispatching;
 using TitanControl.WebAPI.Dispatching.Scheduling;
 using TitanControl.WebAPI.Queue;
 using TitanControl.WebAPI.Queue.Continuous;
+using TitanControl.WebAPI.Recovery;
 using TitanControl.WebAPI.State;
 using TitanControl.WebAPI.Transport;
 
@@ -23,6 +24,13 @@ namespace TitanControl.WebAPI
         private readonly TitanCommandDispatcher _dispatcher;
         private readonly TitanStateCache _state;
 
+        private enum InvalidationScope
+        {
+            All,
+            Runtime,
+            RuntimeTarget
+        }
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Playbacks"/> class.
         /// </summary>
@@ -36,6 +44,22 @@ namespace TitanControl.WebAPI
             _dispatcher = dispatcher;
 
             _state = state;
+        }
+
+        public MomentaryControl CreateFlashControl(
+            HandleReference handle,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
+        {
+            return new MomentaryControl(
+                press: token => FlashDown(
+                    handle,
+                    endpoint: endpoint,
+                    cancellationToken: token),
+
+                release: token => FlashUp(
+                    handle,
+                    endpoint: endpoint,
+                    cancellationToken: token));
         }
 
         /// <summary>
@@ -88,12 +112,18 @@ namespace TitanControl.WebAPI
         public Task Fire(
             HandleReference handle,
             double? level = 1d,
-            CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal, CommandScheduleOptions? schedule = null)
+            CancellationToken cancellationToken = default,
+            TitanEndpoint endpoint = TitanEndpoint.Normal,
+            CommandScheduleOptions? schedule = null)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/FirePlaybackAtLevel?{handle.ToQueryArgument("handle")}&level={level}&alwaysRefire=false"),
-                schedule: schedule, endpoint: endpoint, cancellationToken: cancellationToken);
+                schedule: schedule,
+                endpoint: endpoint,
+                cancellationToken: cancellationToken,
+                invalidation: InvalidationScope.RuntimeTarget,
+                titanId: (handle as TitanId)?.Id);
         }
 
         public Task<ContinuousUpdateResult> Play(
@@ -104,6 +134,8 @@ namespace TitanControl.WebAPI
         {
             string target =
                 handle.ToQueryArgument("handle");
+
+            int? titanId = (handle as TitanId)?.Id;
 
             var key = new ContinuousControlKey(
                 nameof(Playbacks),
@@ -116,11 +148,21 @@ namespace TitanControl.WebAPI
 
             return _dispatcher.EnqueueLatest(
                 key,
-                token => _transport.ExecuteCommandAsync(
-                    requestPath,
-                    token,
-                    endpoint: endpoint),
-
+                async token =>
+                {
+                    try
+                    {
+                        await _transport.ExecuteCommandAsync(
+                            requestPath,
+                            token,
+                            endpoint: endpoint)
+                            .ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _state.InvalidateRuntimeCommand(titanId);
+                    }
+                },
                 operationName: $"{nameof(Playbacks)}.{nameof(Play)}",
                 category: nameof(Playbacks),
                 cancellationToken: cancellationToken);
@@ -135,6 +177,7 @@ namespace TitanControl.WebAPI
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/FlashPlayback?{handle.ToQueryArgument("handle")}"),
                 endpoint: endpoint,
+                invalidation: InvalidationScope.Runtime,
                 cancellationToken: cancellationToken);
         }
 
@@ -143,7 +186,7 @@ namespace TitanControl.WebAPI
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/ClearFlashPlayback?{handle.ToQueryArgument("handle")}"),
-                endpoint: endpoint, cancellationToken: cancellationToken);
+                endpoint: endpoint, invalidation: InvalidationScope.Runtime, cancellationToken: cancellationToken);
         }
 
         public Task TimedFlashDown(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
@@ -151,7 +194,7 @@ namespace TitanControl.WebAPI
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/FlashTimedPlayback?{handle.ToQueryArgument("handle")}"),
-                endpoint: endpoint, cancellationToken: cancellationToken);
+                endpoint: endpoint, invalidation: InvalidationScope.Runtime, cancellationToken: cancellationToken);
         }
 
         public Task TimedFlashUp(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
@@ -174,12 +217,18 @@ namespace TitanControl.WebAPI
         /// Kills the specified playback aithout releasing.
         /// </summary>
         /// <param name="userNumber">The user number of the playback to kill.</param>
-        public Task Kill(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
+        public Task Kill(
+            HandleReference handle,
+            CancellationToken cancellationToken = default,
+            TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/KillPlayback?{handle.ToQueryArgument("handle")}"),
-                endpoint: endpoint, cancellationToken: cancellationToken);
+                endpoint: endpoint,
+                cancellationToken: cancellationToken,
+                invalidation: InvalidationScope.RuntimeTarget,
+                titanId: (handle as TitanId)?.Id);
         }
 
         public Task Release(HandleReference handle, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
@@ -187,14 +236,16 @@ namespace TitanControl.WebAPI
             return EnqueueCommand(
                 FormattableString.Invariant(
                     $"titan/script/2/Playbacks/ReleasePlayback?{handle.ToQueryArgument("handle")}"),
-                endpoint: endpoint, cancellationToken: cancellationToken);
+                endpoint: endpoint,
+                invalidation: InvalidationScope.Runtime,
+                cancellationToken: cancellationToken);
         }
 
         public Task TapTempo(HandleReference handle, DateTime dateTime, CancellationToken cancellationToken = default, TitanEndpoint endpoint = TitanEndpoint.Normal)
         {
             return EnqueueCommand(
                 FormattableString.Invariant(
-                    $"titan/script/2/Playbacks/TapTempo?{handle.ToQueryArgument("handle")}&dateTime={Uri.EscapeDataString(dateTime.ToString("o"))}"), endpoint: endpoint, cancellationToken: cancellationToken);
+                    $"titan/script/2/Playbacks/TapTempo?{handle.ToQueryArgument("handle")}&dateTime={Uri.EscapeDataString(dateTime.ToString("o"))}"), endpoint: endpoint, invalidation: InvalidationScope.Runtime, cancellationToken: cancellationToken);
         }
 
         /// <summary>
@@ -232,27 +283,48 @@ namespace TitanControl.WebAPI
             CancellationToken cancellationToken = default,
             CommandScheduleOptions? schedule = null,
             CommandLane lane = CommandLane.Live,
+            InvalidationScope invalidation =
+                InvalidationScope.All,
+            int? titanId = null,
             [CallerMemberName] string operationName = "")
         {
-            return _dispatcher.Enqueue(async token =>
-            {
-                try
+            return _dispatcher.Enqueue(
+                async token =>
                 {
-                    await _transport.ExecuteCommandAsync(
-                        requestPath,
-                        token,
-                        endpoint: endpoint)
-                        .ConfigureAwait(false);
-                }
-                finally
-                {
-                    _state.InvalidatePlaybacks();
-                    _state.InvalidateHandles();
-                }
-            },  priority: priority,
-                operationName: $"{nameof(Playbacks)}.{operationName}",
+                    try
+                    {
+                        await _transport.ExecuteCommandAsync(
+                            requestPath,
+                            token,
+                            endpoint: endpoint)
+                            .ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        switch (invalidation)
+                        {
+                            case InvalidationScope.All:
+                                _state.InvalidateAll();
+                                break;
+
+                            case InvalidationScope.Runtime:
+                                _state.InvalidateRuntimeState();
+                                break;
+
+                            case InvalidationScope.RuntimeTarget:
+                                _state.InvalidateRuntimeCommand(
+                                    titanId);
+                                break;
+                        }
+                    }
+                },
+                priority: priority,
+                operationName:
+                    $"{nameof(Playbacks)}.{operationName}",
                 category: nameof(Playbacks),
-                cancellationToken: cancellationToken, lane: lane, schedule: schedule);
+                cancellationToken: cancellationToken,
+                lane: lane,
+                schedule: schedule);
         }
     }
 }

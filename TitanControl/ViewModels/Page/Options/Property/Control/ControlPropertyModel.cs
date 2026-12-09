@@ -18,81 +18,92 @@ namespace TitanControl.ViewModels.Page.Options.Property.Control
 {
     public abstract class ControlPropertyModel : BaseViewModel
     {
-        public HandleControlModel Control { get; }
+        public IReadOnlyList<HandleControlModel> Controls { get; }
+        public HandleControlModel Control => Controls[0];
         public HandleProperties Properties => Control.Properties;
         public ControlId ControlId => Control.ControlId;
         public HandleType HandleType => Control.HandleType;
 
-        protected ControlPropertyModel(HandleControlModel control)
+        protected ControlPropertyModel(HandleControlModel control) : this(new[] { control })
+        { }
+
+        protected ControlPropertyModel(IEnumerable<HandleControlModel> controls)
         {
-            Control = control;
-            Properties.PropertyChanged += OnPropertiesChanged;
+            Controls = controls.Distinct().ToArray();
+            if (Controls.Count == 0)
+                throw new ArgumentException("No controls selected.", nameof(controls));
+
+            foreach (var control in Controls)
+            {
+                control.Properties.PropertyChanged += OnPropertiesChanged;
+                control.PropertyChanged += OnControlChanged;
+            }
         }
 
         public bool ShowHalo
         {
             get => Properties.ShowHalo;
-            set => Properties.ShowHalo = value;
+            set { foreach (var control in Controls) control.Properties.ShowHalo = value; }
         }
 
         public string? HaloOverride
         {
             get => Properties.HaloOverride;
-            set => Properties.HaloOverride = value;
+            set { foreach (var control in Controls) control.Properties.HaloOverride = value; }
         }
 
         public bool ShowLegend
         {
             get => Properties.ShowLegend;
-            set => Properties.ShowLegend = value;
+            set { foreach (var control in Controls) control.Properties.ShowLegend = value; }
         }
 
         public string? LegendOverride
         {
             get => Properties.LegendOverride;
-            set => Properties.LegendOverride = value;
+            set { foreach (var control in Controls) control.Properties.LegendOverride = value; }
         }
 
         public string? IconOverride
         {
             get => Properties.IconOverride;
-            set => Properties.IconOverride = value;
+            set { foreach (var control in Controls) control.Properties.IconOverride = value; }
         }
 
         public bool ShowIcon
         {
             get => Properties.ShowIcon;
-            set => Properties.ShowIcon = value;
+            set { foreach (var control in Controls) control.Properties.ShowIcon = value; }
         }
 
         public bool ShowStatus
         {
             get => Properties.ShowStatus;
-            set => Properties.ShowStatus = value;
+            set { foreach (var control in Controls) control.Properties.ShowStatus = value; }
         }
 
         public bool InteractionLocked
         {
             get => Properties.InteractionLocked;
-            set => Properties.InteractionLocked = value;
+            set { foreach (var control in Controls) control.Properties.InteractionLocked = value; }
         }
 
         public bool WorkspaceLocked
         {
             get => Properties.WorkspaceLocked;
-            set => Properties.WorkspaceLocked = value;
+            set { foreach (var control in Controls) control.Properties.WorkspaceLocked = value; }
         }
 
         public Handle? HandleInformation
         {
             get => Control.HandleInformation;
-            set => Control.HandleInformation = value;
+            set { foreach (var control in Controls) control.HandleInformation = value; }
         }
 
         public HandleKeyProfile KeyProfile
         {
             get => Control.KeyProfile;
-            set => Control.KeyProfile = value;
+            set { foreach (var control in Controls) control.KeyProfile = value; }
         }
 
         public bool CanInputLegend => ShowLegend && LegendOverride != null;
@@ -116,9 +127,18 @@ namespace TitanControl.ViewModels.Page.Options.Property.Control
                 OnPropertyChanged(nameof(CanSelectIcon));
         }
 
+        private void OnControlChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            OnPropertyChanged(e.PropertyName);
+        }
+
         public void Dispose()
         {
-            Properties.PropertyChanged -= OnPropertiesChanged;
+            foreach (var control in Controls)
+            {
+                control.Properties.PropertyChanged -= OnPropertiesChanged;
+                control.PropertyChanged -= OnControlChanged;
+            }
         }
     }
 }

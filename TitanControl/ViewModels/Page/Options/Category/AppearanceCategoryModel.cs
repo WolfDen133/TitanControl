@@ -70,9 +70,6 @@ namespace TitanControl.ViewModels.Page.Options.Category
             get => Editing.ShowStatus;
             set
             {
-                if (value == ShowStatus)
-                    return;
-
                 Editing.ShowStatus = value;
                 OnPropertyChanged(nameof(ShowStatus));
             }

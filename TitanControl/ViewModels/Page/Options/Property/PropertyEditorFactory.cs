@@ -37,7 +37,7 @@ namespace TitanControl.ViewModels.Page.Options.Property
                     var attribute = item.Attribute!;
 
                     if (attribute.ControlTypes.Length > 0 &&
-                        !attribute.ControlTypes.Contains(category.Editing.ControlId))
+                        !category.Editing.Controls.Any(c => attribute.ControlTypes.Contains(c.ControlId)))
                         continue;
 
                     var context = new PropertyEditorContext(category, item.Property, attribute);

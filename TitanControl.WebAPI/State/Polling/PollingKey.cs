@@ -13,7 +13,8 @@ internal enum PollingKind
     Playback,
     Handles,
     LivePlaybackPage,
-    HandleDiscovery
+    HandleDiscovery,
+    Connection
 }
 
 internal readonly record struct PollingKey(
