@@ -156,7 +156,11 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
                     || !HandleHelper.IsValidHandleType(handle.Type))
                     continue;
 
-                _handles.Add(new HandleEntry { Handle = handle });
+                var entry = new HandleEntry { Handle = handle };
+
+                entry.PropertyChanged += Entry_PropertyChanged;
+
+                _handles.Add(entry);
             }
 
             foreach (var group in _handles.GroupBy(x => x.Handle.Type))
@@ -177,6 +181,12 @@ namespace TitanControl.ViewModels.Page.HandleBrowser
             OnPropertyChanged(nameof(Count));
             OnPropertyChanged(nameof(TotalCount));
             OnPropertyChanged(nameof(CountDisplay));
+        }
+
+        private void Entry_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(HandleEntry.IsSelected) && Mode == BrowserMode.Assign)
+                Select();
         }
 
         public override Task OnCloseAsync()
